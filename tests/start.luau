@@ -1,0 +1,8 @@
+local H = require("./harness").start()
+print("menu frame ms", H.frames(5))
+H.dump("menu")
+H.arena:startMatch()
+print("state", H.arena.state)
+print("fight frame ms", H.frames(30))
+H.dump("fight")
+H.summary()

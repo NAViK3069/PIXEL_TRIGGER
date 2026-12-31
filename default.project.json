@@ -1,0 +1,74 @@
+{
+  "name": "PIXEL_TRIGGER",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedFirst": {
+      "Loading": {
+        "$path": "src/client/loading.client.luau"
+      }
+    },
+    "ReplicatedStorage": {
+      "Runtime": {
+        "$path": "src/runtime"
+      },
+      "Game": {
+        "$path": "src/game"
+      },
+      "Effects": {
+        "$path": "src/effects"
+      },
+      "Dev": {
+        "$path": "src/dev"
+      },
+      "Shop": {
+        "$path": "src/shared/Shop.luau"
+      },
+      "SoundIds": {
+        "$path": "src/shared/SoundIds.luau"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server/host.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "LoadCharacterAppearance": false
+      },
+      "StarterPlayerScripts": {
+        "Host": {
+          "$path": "src/client/host.client.luau"
+        }
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "GlobalShadows": false
+      }
+    },
+    "VoiceChatService": {
+      "$properties": {
+        "EnableDefaultVoice": false,
+        "UseAudioApi": "Disabled"
+      }
+    },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService",
+        "CreateDefaultTextChannels": true,
+        "CreateDefaultCommands": false
+      }
+    }
+  }
+}

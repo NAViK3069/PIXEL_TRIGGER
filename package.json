@@ -1,0 +1,8 @@
+{
+  "name": "pixel-trigger",
+  "private": true,
+  "description": "PIXEL TRIGGER on Roblox: the tools that turn the game's JavaScript into Luau",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

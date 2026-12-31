@@ -1,0 +1,7 @@
+# made again by the tools and the tests
+/build/
+/node_modules/
+*.rbxl.lock
+*.rbxlx.lock
+# this computer's own
+/.claude/
