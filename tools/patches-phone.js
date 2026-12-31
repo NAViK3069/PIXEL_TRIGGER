@@ -10,7 +10,7 @@ const menuScale = () => (touch ? Math.max(1, Math.min(1.9 * renderer.dpr, render
 const hudScale = () => (touch ? (['intro', 'fight', 'end', 'match', 'training'].includes(state) ? Math.max(1, Math.min(1.55 * renderer.dpr, menuScale())) : menuScale()) : plainScale());`),
   main("  kit.begin(ctx, u, W, H);\n", "  kit.begin(ctx, u, W, H, !!touch, menuScale());\n"),
   main("const TAP_SLACK = 12;", "const TAP_SLACK = 16;"),
-  main("  scroll: () => !!locker || !!picker,\n", "  scroll: () => !!locker || !!picker || state === 'shop',\n"),
+  main("  scroll: () => !!locker || !!picker,\n", "  scroll: () => !!locker || !!picker || state === 'shop' || state === 'clan',\n"),
   // what's opened over a fight
   main("  if (paused) drawPause(ctx, u, W, H);\n", "  if (paused) kit.big((b) => drawPause(ctx, b, W, H));\n", 'all'),
   main("  if (state === 'match') drawMatch(ctx, u, W, H);\n", "  if (state === 'match') kit.big((b) => drawMatch(ctx, b, W, H));\n"),
@@ -195,7 +195,7 @@ function drawSeatsTouch(k, u, W, px, y0, pw, h, colW, gap, host, teams) {
     const tx = sx + 8 * u, room = right - tx - 3 * u, mid = sy + (sh - 7 * u) / 2;
     if (x.k === 'p') {
       const tag = isHost ? 'HOST' : person?.ready ? 'READY' : 'NOT READY';
-      const nw = k.text(person?.name ?? '...', tx, sy + sh / 2 - 9.5 * u, { color: '#ffffff', max: room - (isHost ? 11 * u : 0) });
+      const nw = k.text(person ? hostClan.tag(person.id) + person.name : '...', tx, sy + sh / 2 - 9.5 * u, { color: '#ffffff', max: room - (isHost ? 11 * u : 0) });
       if (isHost) drawCrown(k, u, tx + nw + 4 * u, sy + sh / 2 - 9.5 * u);
       const gw = k.text(tag, tx, sy + sh / 2 + 2 * u, { small: true, weight: 2, color: isHost ? K.gold : person?.ready ? K.green : K.red });
       k.text(SKILLS.find(([s]) => s === person?.skill)?.[1] ?? 'NO SKILL', tx + gw + 6 * u, sy + sh / 2 + 2 * u, { small: true, color: K.teal, max: Math.max(u, room - gw - 6 * u) });

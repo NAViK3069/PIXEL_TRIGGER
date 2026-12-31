@@ -2,13 +2,13 @@
 const main = (a, b, ...r) => ['arena/main.js', a, b, ...r], net = (a, b, ...r) => ['arena/online.js', a, b, ...r];
 module.exports = [
   // ---------- the lobby ----------
-  main("import { SKILLS as ONLINE_SKILLS,", "import { LobbyLevel, STATIONS, initLobby, lobbyArt, lobbyPeople, nearStation, drawLobbyOver, drawLobbyBar, drawShop, openShop, shopInput } from './lobby.js';\nimport { SKILLS as ONLINE_SKILLS,"),
+  main("import { SKILLS as ONLINE_SKILLS,", "import { LobbyLevel, STATIONS, initLobby, lobbyArt, lobbyPeople, nearStation, drawLobbyOver, drawLobbyBar, drawShop, openShop, shopInput } from './lobby.js';\nimport { openClan, clanInput, drawClan } from './clan.js';\nimport { SKILLS as ONLINE_SKILLS,"),
   main("  level = new Level(MAPS[key] ?? MAPS.lab);", "  level = key === 'lobby' ? new LobbyLevel() : new Level(MAPS[key] ?? MAPS.lab);"),
   main("let state = 'menu';", "let state = 'lobby';"),
   main("state = 'menu'", "state = 'lobby'", 'all'),
   net("A.state = 'menu'", "A.state = 'lobby'"),
-  main("const onMenu = () => state === 'menu' ||", "const onMenu = () => state === 'lobby' || state === 'shop' ||"),
-  main("  else if (state === 'menu') mainMenuInput();\n", "  else if (state === 'lobby') lobbyInput();\n  else if (state === 'shop') shopScreenInput();\n"),
+  main("const onMenu = () => state === 'menu' ||", "const onMenu = () => state === 'lobby' || state === 'shop' || state === 'clan' ||"),
+  main("  else if (state === 'menu') mainMenuInput();\n", "  else if (state === 'lobby') lobbyInput();\n  else if (state === 'shop') shopScreenInput();\n  else if (state === 'clan') { if (clanInput(kit, input) === 'close') state = 'lobby'; }\n"),
   main("  if (state === 'menu') return drawMainMenu(ctx, u, W, H);\n", `  if (state === 'lobby') {
     drawLobbyOver(kit, u, W, H, !locker && !soundPanel && !picker);
     if (locker) drawLocker(ctx, u, W, H);
@@ -16,6 +16,7 @@ module.exports = [
     return;
   }
   if (state === 'shop') return drawShop(kit, u, W, H);
+  if (state === 'clan') return drawClan(kit, u, W, H);
 `),
   main(/  \/\/ \(one map to the next, behind the menus: through black\)\n[\s\S]*?\n(?=  renderer\.beginScreen\(\);)/, ''),
   main("makeFighters();\nstartRound();\nstate = 'lobby';\nbanner = null;\n", "enterLobby();\nstate = 'lobby';\nbanner = null;\n"),
@@ -83,6 +84,7 @@ function openStation(go) {
   sound.play('ui');
   if (go === 'rooms') openOnline();
   else if (go === 'shop') { state = 'shop'; openShop(); }
+  else if (go === 'clan') { state = 'clan'; openClan(); }
   else if (go === 'closet') openLocker({ use: 'closet' });
   else if (go === 'training') startTraining();
   else if (go === 'bots') { state = 'title'; menuSel = OPTIONS.length; }
@@ -117,7 +119,7 @@ function lobbyWatch() {
   main("  if (player.alive && !onMenu()) player.draw(ctx);", "  if (player.alive) player.draw(ctx);"),
   main("  if (onMenu()) {\n    titlePan += dt * 0.12;", "  if (false) {\n    titlePan += dt * 0.12;"),
   main("  drawNumbers(ctx);\n\n  // name tags, health and stamina over heads", "  if (onMenu()) return;\n  drawNumbers(ctx);\n\n  // name tags, health and stamina over heads"),
-  main("initOnline({\n", "initLobby({ game, renderer, SKILL_INFO, mySkill: () => online.skill, get player() { return player; }, touch: isPhone, cooldown: (k) => SKILL_CD[k] ?? 0, makeOther: (name, skin) => emptyHanded(name, skin) });\ninitOnline({\n"),
+  main("initOnline({\n", "initLobby({ game, renderer, SKILL_INFO, mySkill: () => online.skill, myName: () => online.debug.name, myId: () => online.me(), get player() { return player; }, touch: isPhone, cooldown: (k) => SKILL_CD[k] ?? 0, makeOther: (name, skin) => emptyHanded(name, skin) });\ninitOnline({\n"),
   main("  renderer.drawVignette();\n", "  if (onMenu()) renderer.beginScreen();\n  else renderer.drawVignette();\n"),
   // Empty hands hang at the sides and go to and fro with the steps, each with the other side's leg - the near one in
   // front of the body, the far one behind it. Bare fists come up into the guard to punch (and a moment after).

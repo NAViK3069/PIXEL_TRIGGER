@@ -44,8 +44,23 @@ do   -- (the lobby's others and the purse, made up: H.crowd of them walking abou
 			l.length = H.crowd
 			return l
 		end,
-		count = function() return H.crowd + 1 end, say = function() end, tell = function(_, a, b, c) H.told = c end, has = function() return true end,
+		count = function() return H.crowd + 1 end, say = function() end, tell = function(_, a, b, c) H.told = c end, has = function() return true end, name = function() return nil end, names = function() return {} end,
 	}
+	require("../src/runtime/guard")(require("../src/runtime/words"))(JS, G)
+	-- (a clan of ours, or none and others to go into: H.clan(which))
+	local C = { ready = true, bad = false, busy = false, note = "", noteAt = -9, good = false, at = 0, mine = nil, found = nil, list = JS.arr({ length = 0 }) }
+	local function people(n, asks) local l = JS.arr({ length = n }); for i = 0, n - 1 do l[i] = { id = i + 100, name = ({ "NOVA", "MINT_99", "KAITO", "PLOY", "ZERO", "BEAM-THE-BEST", "TON", "JAY" })[i % 8 + 1], lead = i == 0 and not asks, me = i == 0 and not asks, here = i % 3 == 0 } end return l end
+	function H.clan(which)
+		C.mine = if which == "none" then nil else { tag = "ACE", name = "NIGHT ACES", open = which == "open", lead = which ~= "in", who = people(if which == "small" then 1 else 14), asks = people(if which == "ask" then 3 else 0, true), most = 30 }
+		C.list = JS.arr({ length = 0 })
+		if which == "none" then for i = 0, 11 do C.list[i] = { tag = ({ "ACE", "NOVA", "TH", "X1" })[i % 4 + 1], name = ({ "NIGHT ACES", "NOVA SQUAD", "THAI SHOOTERS", "WWWWWWWWWWWWWWWW" })[i % 4 + 1], n = 30 - i, open = i % 2 == 1 }; C.list.length = i + 1 end end
+	end
+	C.asked = {}
+	C.ask = function(_, what, a, b) C.asked[#C.asked + 1] = table.concat({ what, tostring(a), tostring(b) }, " ") end
+	C.watch = function() end; C.fresh = function() C.found = nil end
+	C.tag = function(_, id) return if id == nil then "" elseif id == "me" or type(id) == "number" and id % 2 == 0 then "[ACE] " else "" end
+	H.clan("none")
+	G.hostClan = C
 	local has = { murasaki = true }
 	for _, k in Shop.free do has[k] = true end
 	G.hostWallet = { coins = 720, ready = true, busy = false, note = "", noteAt = -9, got = 0, gotAt = -9, price = function(_, k) return Shop.price[k] or 0 end, has = function(_, k) return H.all or k == nil or has[k] == true end,

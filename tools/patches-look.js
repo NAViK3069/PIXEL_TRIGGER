@@ -266,7 +266,7 @@ function youNow() {
   }
 `),
   main("  if (soundPanel) drawSoundPanel(u, W, H);\n", `  const menus = onMenu() || online.isScreen(state);
-  if (!soundPanel && !locker && !picker && state !== 'shop' && state !== 'match' && (menus || (!touch && !uiHidden))) kit.gear('gear', W - 26 * u, 6 * u, 20 * u);
+  if (!soundPanel && !locker && !picker && state !== 'shop' && state !== 'clan' && state !== 'match' && (menus || (!touch && !uiHidden))) kit.gear('gear', W - 26 * u, 6 * u, 20 * u);
   if (soundPanel) drawSoundPanel(u, W, H);
 `),
   main("{ title: 'SOUND', note: 'M TO CLOSE' }", "{ title: onMenu() ? 'SETTINGS' : 'SOUND', note: 'M TO CLOSE' }"),

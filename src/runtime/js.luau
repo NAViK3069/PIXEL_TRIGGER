@@ -760,7 +760,7 @@ function S.toFixed(v, d) return string.format("%." .. (d or 0) .. "f", v) end
 function S.toLocaleString(v) return str(v) end
 
 local RX = {   -- the patterns the game uses, as Lua ones
-	["/ {3,}/g"] = "   +", ["/ {2,}/g"] = "  +", ["/ /g"] = " ", ["/[^.]/g"] = "[^.]", ["/[^A-Z0-9]/g"] = "[^A-Z0-9]",
+	["/ {3,}/g"] = "   +", ["/ {2,}/g"] = "  +", ["/ /g"] = " ", ["/[^.]/g"] = "[^.]", ["/[^A-Z0-9]/g"] = "[^A-Z0-9]", ["/[^A-Z0-9 '-]/g"] = "[^A-Z0-9 '%-]",
 	["/^[0-9a-f]{6}$/"] = "^[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]$",
 }
 local RXP = {}
@@ -844,6 +844,7 @@ function JSON:parse(s, keepNull)
 	local i = 1
 	local none = if keepNull then JS.null else nil
 	local value
+	local deep = 0   -- (one thing in another in another... only so far: nothing of ours goes half as deep)
 	local function ws() i = string.find(s, "[^ \n\r\t]", i) or #s + 1 end
 	local function bad() JS.throw(G.Error.new("bad JSON at " .. i)) end
 	local un = { b = "\b", f = "\f", n = "\n", r = "\r", t = "\t" }
@@ -862,9 +863,10 @@ function JSON:parse(s, keepNull)
 		ws()
 		local c = string.sub(s, i, i)
 		if c == "{" then
+			deep += 1; if deep > 40 then bad() end
 			local t = {}
 			i += 1; ws()
-			if string.sub(s, i, i) == "}" then i += 1; return t end
+			if string.sub(s, i, i) == "}" then i += 1; deep -= 1; return t end
 			while true do
 				ws()
 				local k = text(); ws()
@@ -874,18 +876,19 @@ function JSON:parse(s, keepNull)
 				t[if string.find(k, "^%d+$") and #k < 9 and str(tonumber(k)) == k then tonumber(k) else k] = v
 				ws()
 				local d = string.sub(s, i, i); i += 1
-				if d == "}" then return t elseif d ~= "," then bad() end
+				if d == "}" then t.length = nil; deep -= 1; return t elseif d ~= "," then bad() end
 			end
 		elseif c == "[" then
+			deep += 1; if deep > 40 then bad() end
 			local t, n = {}, 0
 			i += 1; ws()
-			if string.sub(s, i, i) == "]" then i += 1; return empty() end
+			if string.sub(s, i, i) == "]" then i += 1; deep -= 1; return empty() end
 			while true do
 				local v = value()
 				if v ~= JS.null then t[n] = v end   -- (nothing in a list is just nothing)
 				n += 1; ws()
 				local d = string.sub(s, i, i); i += 1
-				if d == "]" then t.length = n; return arr(t) elseif d ~= "," then bad() end
+				if d == "]" then t.length = n; deep -= 1; return arr(t) elseif d ~= "," then bad() end
 			end
 		elseif c == '"' then return text()
 		elseif string.sub(s, i, i + 3) == "true" then i += 4; return true

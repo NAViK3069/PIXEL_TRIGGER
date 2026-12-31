@@ -104,7 +104,7 @@ local function hoist()
 			M_engine_pixel.rect(nil, g, "#10243a", i, F - h, 2, h)
 			M_engine_pixel.rect(nil, g, "#1b3a52", i, F - h, 2, 1)
 		end
-		for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = 18, 1, length = 2}), JS.arr({[0] = 160, 1.2, length = 2}), JS.arr({[0] = 196, 0.9, length = 2}), JS.arr({[0] = 352, 1.1, length = 2}), JS.arr({[0] = 430, 0.9, length = 2}), JS.arr({[0] = 650, 1, length = 2}), JS.arr({[0] = 700, 1.2, length = 2}), JS.arr({[0] = 892, 1, length = 2}), JS.arr({[0] = 930, 1.15, length = 2}), (JS.arr({[0] = 1066, 1, length = 2})), length = 10}), -1 do
+		for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = 18, 1, length = 2}), JS.arr({[0] = 160, 1.2, length = 2}), JS.arr({[0] = 196, 0.9, length = 2}), JS.arr({[0] = 352, 1.1, length = 2}), JS.arr({[0] = 430, 0.9, length = 2}), JS.arr({[0] = 650, 1, length = 2}), JS.arr({[0] = 700, 1.2, length = 2}), JS.arr({[0] = 892, 1, length = 2}), JS.arr({[0] = 930, 1.15, length = 2}), JS.arr({[0] = 1066, 1, length = 2}), JS.arr({[0] = 1104, 0.9, length = 2}), (JS.arr({[0] = 1256, 1.1, length = 2})), length = 12}), -1 do
 			local tx, s = _v[0], _v[1]
 			self:tree(g, tx, F, s)
 		end
@@ -135,7 +135,7 @@ local function hoist()
 		for _, s in JS.nextItem, M.STATIONS, -1 do
 			self:booth(g, s, F)
 		end
-		for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = 176, 62, length = 2}), JS.arr({[0] = 386, 62, length = 2}), JS.arr({[0] = 676, 62, length = 2}), (JS.arr({[0] = 912, 62, length = 2})), length = 4}), -1 do
+		for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = 176, 62, length = 2}), JS.arr({[0] = 386, 62, length = 2}), JS.arr({[0] = 676, 62, length = 2}), JS.arr({[0] = 912, 62, length = 2}), (JS.arr({[0] = 1084, 62, length = 2})), length = 5}), -1 do
 			local lx, h = _v[0], _v[1]
 			self:post(g, lx, F, h)
 		end
@@ -339,6 +339,34 @@ local function hoist()
 				end
 				M_engine_pixel.rect(nil, g, "#a8743c", (x or 0/0) - 1, ((y or 0/0) + 18 or 0/0) + r * 21, (w or 0/0) + 2, 2)
 			end
+		elseif s.go == "clan" then
+			-- three banners, a shield on a stand between
+			for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = (x or 0/0) + 6, "#3b78ff", "#2a5bd0", length = 3}), (JS.arr({[0] = (JS.add(x, w) or 0/0) - 24, "#12b886", "#0c9a70", length = 3})), length = 2}), -1 do
+				local bx, c, d = _v[0], _v[1], _v[2]
+				M_engine_pixel.rect(nil, g, "#52639f", (bx or 0/0) - 2, (y or 0/0) + 3, 22, 2)
+				M_engine_pixel.rect(nil, g, c, bx, (y or 0/0) + 5, 18, 26)
+				M_engine_pixel.rect(nil, g, d, (bx or 0/0) + 14, (y or 0/0) + 5, 4, 26)
+				for i = 0, 8 do
+					M_engine_pixel.rect(nil, g, c, bx, (y or 0/0) + 31, 9 - i, i + 1)
+					M_engine_pixel.rect(nil, g, d, ((bx or 0/0) + 9 or 0/0) + i, (y or 0/0) + 31, 9 - i, i + 1)
+				end
+				M_engine_pixel.rect(nil, g, "#ffffff", (bx or 0/0) + 6, (y or 0/0) + 13, 6, 2)
+				M_engine_pixel.rect(nil, g, "#ffffff", (bx or 0/0) + 8, (y or 0/0) + 11, 2, 8)
+			end
+			M_engine_pixel.rect(nil, g, "#45548f", (mid or 0/0) - 2, (y or 0/0) + 30, 4, (h or 0/0) - 30)
+			M_engine_pixel.rect(nil, g, "#6d82c6", (mid or 0/0) - 10, (F or 0/0) - 3, 20, 3)
+			for j = 0, 29 do
+				local q = (if j < 16 then 14 else math.floor(14 * math.sqrt(1 - ((j - 16) / 14) ^ 2) + 0.5))
+				if q and q ~= 0 and q == q then
+					M_engine_pixel.rect(nil, g, "#ffc53d", (mid or 0/0) - q, ((y or 0/0) + 3 or 0/0) + j, q * 2, 1)
+					if j > 1 and j < 27 and q > 3 then
+						M_engine_pixel.rect(nil, g, "#ff5a6e", (mid or 0/0) - q + 2, ((y or 0/0) + 3 or 0/0) + j, q - 2, 1)
+						M_engine_pixel.rect(nil, g, "#d23a50", mid, ((y or 0/0) + 3 or 0/0) + j, q - 2, 1)
+					end
+				end
+			end
+			M_engine_pixel.rect(nil, g, "#ffffff", (mid or 0/0) - 2, (y or 0/0) + 9, 4, 16)
+			M_engine_pixel.rect(nil, g, "#ffffff", (mid or 0/0) - 7, (y or 0/0) + 14, 14, 4)
 		else
 			-- two arcade machines
 			for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = (mid or 0/0) - 34, "#845ef7", "#4be0ff", length = 3}), (JS.arr({[0] = (mid or 0/0) + 6, "#ff5a6e", "#ffc53d", length = 3})), length = 2}), -1 do
@@ -440,10 +468,10 @@ local function hoist()
 			end
 		for _, o in JS.of(M.others:values()) do
 			if o.seen and o.seen ~= 0 and o.seen ~= "" and o.p and o.p ~= 0 and o.p ~= "" then
-				name(nil, o.f, o.p.name, "#ffffff", M.DOES[o.p.doing])
+				name(nil, o.f, JS.add(G.hostClan:tag(o.p.id), o.p.name), "#ffffff", M.DOES[o.p.doing])
 			end
 		end
-		name(nil, me, "YOU", "#ffd86b", nil)
+		name(nil, me, JS.add(G.hostClan:tag(M.A:myId()), M.A:myName()), "#ffd86b", nil)
 		if not (open and open ~= 0 and open ~= "") then
 			return
 		end
@@ -469,7 +497,7 @@ local function hoist()
 		end
 		local y = 6 * (u or 0/0)
 		local h = 20 * (u or 0/0)
-		local tabs = JS.arr({[0] = JS.arr({[0] = "rooms", "PLAY", length = 2}), JS.arr({[0] = "shop", "SKILLS", length = 2}), JS.arr({[0] = "closet", "WARDROBE", length = 2}), JS.arr({[0] = "training", "TRAINING", length = 2}), (JS.arr({[0] = "bots", "VS BOTS", length = 2})), length = 5})
+		local tabs = JS.arr({[0] = JS.arr({[0] = "rooms", "PLAY", length = 2}), JS.arr({[0] = "shop", "SKILLS", length = 2}), JS.arr({[0] = "closet", "WARDROBE", length = 2}), JS.arr({[0] = "training", "TRAINING", length = 2}), JS.arr({[0] = "bots", "VS BOTS", length = 2}), (JS.arr({[0] = "clan", "CLAN", length = 2})), length = 6})
 		local right = (W or 0/0) - 31 * (u or 0/0)
 		local cw = M.drawCoins(nil, kit, u, right, y, true)
 		right = right - ((cw or 0/0) + 5 * (u or 0/0) or 0/0)
@@ -505,7 +533,7 @@ local function hoist()
 	-- enough for a thumb, and clear of the chat's button at its left)
 	M.drawLobbyTop = function(self, kit, u, W, inset)
 		local edge = 6 * (u or 0/0) + (G.hostSafe(nil, 1) or 0/0)
-		local tabs = JS.arr({[0] = JS.arr({[0] = "rooms", "PLAY", length = 2}), JS.arr({[0] = "shop", "SKILLS", length = 2}), JS.arr({[0] = "closet", "WARDROBE", length = 2}), JS.arr({[0] = "training", "TRAINING", length = 2}), (JS.arr({[0] = "bots", "VS BOTS", length = 2})), length = 5})
+		local tabs = JS.arr({[0] = JS.arr({[0] = "rooms", "PLAY", length = 2}), JS.arr({[0] = "shop", "SKILLS", length = 2}), JS.arr({[0] = "closet", "WARDROBE", length = 2}), JS.arr({[0] = "training", "TRAINING", length = 2}), JS.arr({[0] = "bots", "VS BOTS", length = 2}), (JS.arr({[0] = "clan", "CLAN", length = 2})), length = 6})
 		local right = (W or 0/0) - (edge or 0/0) - 31 * (u or 0/0)
 		right = right - ((M.drawCoins(nil, kit, u, right, 5 * (u or 0/0), true, 22 * (u or 0/0)) or 0/0) + 6 * (u or 0/0) or 0/0)
 		local n = G.hostHere:count()
@@ -523,9 +551,9 @@ local function hoist()
 				local l = _p1[1]
 				return kit:width(l)
 			end)
-		local all = (words:reduce(function(_, a, b) return JS.add(a, b) end, 0) or 0/0) + gap * 4
-		local pad = math.max(6 * (u or 0/0), math.min(24 * (u or 0/0), (room - (all or 0/0)) / 5))
-		local wide = (all or 0/0) + pad * 5
+		local all = (words:reduce(function(_, a, b) return JS.add(a, b) end, 0) or 0/0) + gap * (tabs.length - 1)
+		local pad = math.max(6 * (u or 0/0), math.min(24 * (u or 0/0), (room - (all or 0/0)) / tabs.length))
+		local wide = (all or 0/0) + pad * tabs.length
 		local x = math.max((left or 0/0), math.min((W or 0/0) - (edge or 0/0) - (wide or 0/0), (W or 0/0) / 2 - (wide or 0/0) / 2))
 		tabs:forEach(function(_, _p1, i)
 				local go, label = _p1[0], _p1[1]
@@ -762,7 +790,7 @@ local function run()
 			x1 = 872,
 			c = "#ff9f1c",
 			c2 = "#e07f00",
-		}, {"go", "name", "does", "x0", "x1", "c", "c2"}), (JS.ordered({
+		}, {"go", "name", "does", "x0", "x1", "c", "c2"}), JS.ordered({
 			go = "bots",
 			name = "VS BOTS",
 			does = "A MATCH OF YOUR OWN",
@@ -770,16 +798,24 @@ local function run()
 			x1 = 1048,
 			c = "#845ef7",
 			c2 = "#6741d9",
-		}, {"go", "name", "does", "x0", "x1", "c", "c2"})), length = 5})
+		}, {"go", "name", "does", "x0", "x1", "c", "c2"}), (JS.ordered({
+			go = "clan",
+			name = "CLANS",
+			does = "MAKE OR JOIN A CLAN",
+			x0 = 1128,
+			x1 = 1232,
+			c = "#ff5a6e",
+			c2 = "#d23a50",
+		}, {"go", "name", "does", "x0", "x1", "c", "c2"})), length = 6})
 	M.MAP = JS.ordered({
 			name = "LOBBY",
-			w = 68,
+			w = 80,
 			h = 24,
 			theme = "lobby",
 			pad = 0,
 			build = function(self, L)
 			L:fill(0, 20, (L.w or 0/0) - 1, (JS.get(L, "h", "get_h") or 0/0) - 1, 1)
-			for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = 17, 10, 12, length = 3}), JS.arr({[0] = 14, 9, 11, length = 3}), JS.arr({[0] = 11, 13, 20, length = 3}), JS.arr({[0] = 17, 22, 24, length = 3}), JS.arr({[0] = 14, 25, 27, length = 3}), JS.arr({[0] = 8, 29, 38, length = 3}), JS.arr({[0] = 14, 40, 42, length = 3}), JS.arr({[0] = 17, 43, 45, length = 3}), JS.arr({[0] = 11, 47, 55, length = 3}), JS.arr({[0] = 17, 56, 58, length = 3}), JS.arr({[0] = 14, 57, 59, length = 3}), JS.arr({[0] = 8, 60, 64, length = 3}), (JS.arr({[0] = 8, 4, 8, length = 3})), length = 13}), -1 do
+			for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = 17, 10, 12, length = 3}), JS.arr({[0] = 14, 9, 11, length = 3}), JS.arr({[0] = 11, 13, 20, length = 3}), JS.arr({[0] = 17, 22, 24, length = 3}), JS.arr({[0] = 14, 25, 27, length = 3}), JS.arr({[0] = 8, 29, 38, length = 3}), JS.arr({[0] = 14, 40, 42, length = 3}), JS.arr({[0] = 17, 43, 45, length = 3}), JS.arr({[0] = 11, 47, 55, length = 3}), JS.arr({[0] = 17, 56, 58, length = 3}), JS.arr({[0] = 14, 57, 59, length = 3}), JS.arr({[0] = 8, 60, 64, length = 3}), JS.arr({[0] = 8, 4, 8, length = 3}), JS.arr({[0] = 14, 66, 68, length = 3}), (JS.arr({[0] = 11, 71, 76, length = 3})), length = 15}), -1 do
 				local y, a, b = _v[0], _v[1], _v[2]
 				L:row(y, a, b, 2)
 			end

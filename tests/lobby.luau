@@ -18,6 +18,10 @@ if want("walk") then
 	M.testControl = nil; H.frames(5); shot("walk")
 end
 if want("shop") then M:openStation("shop"); H.frames(3); shot("shop"); M.state = "lobby"; H.frames(2) end
+if want("clan") then
+	for _, n in { "none", "ask", "in" } do H.clan(n); M:openStation("clan"); H.frames(3); print("clan " .. n .. ": " .. M.state); shot("clan_" .. n); if n == "ask" then local h; for _, q in H.JS.of(M.kit.hits) do if q.id == "clan:tab:asks" then h = q end end; local e = { pointerType = "mouse", pointerId = 1, clientX = (h.x0 + h.x1) / 2 / M.renderer.dpr, clientY = (h.y0 + h.y1) / 2 / M.renderer.dpr, button = 0, buttons = 1 }; for _, k in { "pointermove", "pointerdown" } do H.app.screen.fire(k, e); G.fire(k, e) end; H.frames(2); H.app.screen.fire("pointerup", e); G.fire("pointerup", e); H.frames(2); shot("clan_asks") end; M.state = "lobby"; H.frames(1) end
+	M.player.x = 1180; H.frames(90); shot("clan_stall")
+end
 if want("closet") then M:openStation("closet"); H.frames(3); shot("closet"); M.locker = nil end
 if want("rooms") then M:openStation("rooms"); H.frames(3); print("state " .. M.state); shot("rooms"); M.state = "lobby" end
 if want("list") or want("room") then

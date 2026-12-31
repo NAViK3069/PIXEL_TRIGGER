@@ -17,9 +17,6 @@
       "Effects": {
         "$path": "src/effects"
       },
-      "Dev": {
-        "$path": "src/dev"
-      },
       "Shop": {
         "$path": "src/shared/Shop.luau"
       },
@@ -27,9 +24,17 @@
         "$path": "src/shared/SoundIds.luau"
       }
     },
+    "ServerStorage": {
+      "Dev": {
+        "$path": "src/dev"
+      }
+    },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server/host.server.luau"
+      },
+      "Clans": {
+        "$path": "src/server/clans.luau"
       }
     },
     "StarterPlayer": {

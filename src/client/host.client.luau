@@ -171,6 +171,8 @@ native["arena/net.js"] = require(Runtime:WaitForChild("net"))(net, me, function(
 -- (a player's name as the game has it: in its letters, 12 at most)
 local function nameOf(p) return string.sub(string.gsub(string.upper(p.Name), "[^A-Z0-9 '_-]", "-"), 1, 12) end
 require(Runtime:WaitForChild("here"))(net, me, Players, require(RS:WaitForChild("Shop")), nameOf)(JS, G)
+require(Runtime:WaitForChild("clans"))(net, me, Players)(JS, G)
+require(Runtime:WaitForChild("guard"))(require(Runtime:WaitForChild("words")))(JS, G)
 local function part(name)
 	local m = Game:FindFirstChild(name)
 	return if m then require(m) else nil
@@ -401,21 +403,21 @@ RunService.RenderStepped:Connect(function()
 		local t0 = os.clock()
 		JS.runFrame()
 		local t1 = os.clock()
-		layers.finish()
+		JS.guard("put", layers.finish)   -- (whatever goes wrong in one frame, there's a next one)
 		do
 			local s = app.R["arena/main.js"].state
-			chat.frame()
+			JS.guard("chat", chat.frame)
 			chat.place(edgeL + 12, topY + 6, chat.may and (s == "lobby" or FIGHTING[s] == true))
 		end
-		CV.endFrame()
-		JS.flips.endFrame()
+		JS.guard("end", CV.endFrame)
+		JS.guard("flips", JS.flips.endFrame)
 		-- (effects to come, in what's left of the frame: less of it while there's a fight on)
 		frameN += 1
-		if frameN % 30 == 0 then prepare() end
+		if frameN % 30 == 0 then JS.guard("prepare", prepare) end
 		if JS.flips.left() > 0 then
 			local state, used = app.R["arena/main.js"].state, os.clock() - t0
-			if state == "fight" then if used < 0.004 then JS.flips.work(0, true) end   -- (one at the most, and only with time to spare)
-			else JS.flips.work(if state == "intro" then 0.012 else 0.006) end
+			if state == "fight" then if used < 0.004 then JS.guard("flips", JS.flips.work, 0, true) end   -- (one at the most, and only with time to spare)
+			else JS.guard("flips", JS.flips.work, if state == "intro" then 0.012 else 0.006) end
 		end
 		busy = false
 		stat.put = (stat.put or 0) + os.clock() - t1
@@ -443,7 +445,7 @@ if RunService:IsStudio() then
 			local s = G.arena.settings
 			for k, v in (...) do s[k] = v end
 			M.startMatch()
-		elseif what == "go" then M.state = "lobby"; M.locker = nil; M.picker = nil; if ... then M.openStation(nil, ...) end   -- (one of the lobby's stalls)
+		elseif what == "go" then M.state = "lobby"; M.paused = false; M.locker = nil; M.picker = nil; if ... then M.openStation(nil, ...) end   -- (one of the lobby's stalls)
 		elseif what == "locker" then M.openLocker(nil, { use = ... })
 		elseif what == "live" then local t = {}; for k, n in JS.flips.live do t[#t + 1] = k .. " " .. n end return table.concat(t, "; ")   -- (effects that weren't made beforehand)
 		elseif what == "maps" then M.pickMap(nil, function() end)

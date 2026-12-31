@@ -56,6 +56,12 @@ for (const m of order) {
   manifest.push({ name: m, parts: names });
 }
 PATCHES.forEach((p, i) => { if (!used.has(i)) throw new Error('patch not used: ' + p[0] + ' ' + String(p[1]).slice(0, 60)); });
+// every word the game itself can say: what a room's host has the others shown is held up against them (src/runtime/guard.luau)
+{
+  const words = new Set();
+  for (const m of manifest) for (const nm of m.parts) for (const [, s] of fs.readFileSync(path.join(out, nm + '.luau'), 'utf8').matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) if (/^[\x20-\x7e]*[A-Z][\x20-\x7e]*$/.test(s) && !/[a-z]/.test(s)) for (const w of s.match(/[A-Z0-9]+/g) ?? []) if (/[A-Z]/.test(w) && w.length <= 16) words.add(w);
+  fs.writeFileSync(path.join(__dirname, '..', 'src', 'runtime', 'words.luau'), '-- Every word the game itself has to say. (Made by tools/build.js.)\nreturn "' + [...words].sort().join(' ') + '"\n');
+}
 fs.writeFileSync(path.join(out, 'manifest.luau'), ['-- The game\'s modules, in the order they run. (Made by tools/build.js.)', 'return {', ...manifest.map((m) => `\t{ name = "${m.name}", parts = {${m.parts.map((p) => `"${p}"`).join(', ')}}${m.native ? ', native = true' : ''} },`), '}', ''].join('\n'));
 
 // the pictures, as text: width, height, then the pixels (rgba, base64)

@@ -17,13 +17,14 @@ export const STATIONS = [
   { go: 'rooms', name: 'FIND A ROOM', does: 'PLAY WITH OTHERS', x0: 464, x1: 624, c: '#3b78ff', c2: '#2a5bd0' },
   { go: 'shop', name: 'SKILL SHOP', does: 'BUY NEW SKILLS', x0: 760, x1: 872, c: '#ff9f1c', c2: '#e07f00' },
   { go: 'bots', name: 'VS BOTS', does: 'A MATCH OF YOUR OWN', x0: 952, x1: 1048, c: '#845ef7', c2: '#6741d9' },
+  { go: 'clan', name: 'CLANS', does: 'MAKE OR JOIN A CLAN', x0: 1128, x1: 1232, c: '#ff5a6e', c2: '#d23a50' },
 ];
 
 const MAP = {
-  name: 'LOBBY', w: 68, h: 24, theme: 'lobby', pad: 0,
+  name: 'LOBBY', w: 80, h: 24, theme: 'lobby', pad: 0,
   build(L) {
     L.fill(0, FLOOR, L.w - 1, L.h - 1, SOLID);
-    for (const [y, a, b] of [[17, 10, 12], [14, 9, 11], [11, 13, 20], [17, 22, 24], [14, 25, 27], [8, 29, 38], [14, 40, 42], [17, 43, 45], [11, 47, 55], [17, 56, 58], [14, 57, 59], [8, 60, 64], [8, 4, 8]]) L.row(y, a, b, PLAT);
+    for (const [y, a, b] of [[17, 10, 12], [14, 9, 11], [11, 13, 20], [17, 22, 24], [14, 25, 27], [8, 29, 38], [14, 40, 42], [17, 43, 45], [11, 47, 55], [17, 56, 58], [14, 57, 59], [8, 60, 64], [8, 4, 8], [14, 66, 68], [11, 71, 76]]) L.row(y, a, b, PLAT);
     L.pad(28, FLOOR); L.pad(40, FLOOR);
     L.spawn(31, FLOOR); L.spawn(33, FLOOR); L.spawn(35, FLOOR); L.spawn(37, FLOOR); L.spawn(29, FLOOR); L.spawn(39, FLOOR);
   },
@@ -78,7 +79,7 @@ export class LobbyLevel extends Level {
       rect(g, '#10243a', i, F - h, 2, h);
       rect(g, '#1b3a52', i, F - h, 2, 1);
     }
-    for (const [tx, s] of [[18, 1], [160, 1.2], [196, 0.9], [352, 1.1], [430, 0.9], [650, 1], [700, 1.2], [892, 1], [930, 1.15], [1066, 1]]) this.tree(g, tx, F, s);
+    for (const [tx, s] of [[18, 1], [160, 1.2], [196, 0.9], [352, 1.1], [430, 0.9], [650, 1], [700, 1.2], [892, 1], [930, 1.15], [1066, 1], [1104, 0.9], [1256, 1.1]]) this.tree(g, tx, F, s);
     // the ground: dark stone, a lit kerb
     rect(g, '#1f2748', 0, F, PW, PH - F);
     for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < this.w; cx++) {
@@ -93,7 +94,7 @@ export class LobbyLevel extends Level {
     // the middle: a ring of tiles in the game's colours
     for (let i = 0; i < 16; i++) rect(g, i % 2 ? '#3b78ff' : '#7fd8ff', 416 + i * 16, F + 1, 16, 2);
     for (const s of STATIONS) this.booth(g, s, F);
-    for (const [lx, h] of [[176, 62], [386, 62], [676, 62], [912, 62]]) this.post(g, lx, F, h);
+    for (const [lx, h] of [[176, 62], [386, 62], [676, 62], [912, 62], [1084, 62]]) this.post(g, lx, F, h);
     for (const bx of [350, 700]) this.bench(g, bx, F);
     for (let cy = 0; cy < FLOOR; cy++) for (let cx = 0; cx < this.w; cx++) if (this.get(cx, cy) === PLAT) this.deck(g, cx, cy);
     for (const p of this.pads) this.drawPad(g, p.cx, p.cy);
@@ -206,6 +207,17 @@ export class LobbyLevel extends Level {
         }
         rect(g, '#a8743c', x - 1, y + 18 + r * 21, w + 2, 2);
       }
+    } else if (s.go === 'clan') {
+      // three banners, a shield on a stand between
+      for (const [bx, c, d] of [[x + 6, '#3b78ff', '#2a5bd0'], [x + w - 24, '#12b886', '#0c9a70']]) {
+        rect(g, '#52639f', bx - 2, y + 3, 22, 2);
+        rect(g, c, bx, y + 5, 18, 26); rect(g, d, bx + 14, y + 5, 4, 26);
+        for (let i = 0; i < 9; i++) { rect(g, c, bx, y + 31, 9 - i, i + 1); rect(g, d, bx + 9 + i, y + 31, 9 - i, i + 1); }
+        rect(g, '#ffffff', bx + 6, y + 13, 6, 2); rect(g, '#ffffff', bx + 8, y + 11, 2, 8);
+      }
+      rect(g, '#45548f', mid - 2, y + 30, 4, h - 30); rect(g, '#6d82c6', mid - 10, F - 3, 20, 3);
+      for (let j = 0; j < 30; j++) { const q = j < 16 ? 14 : Math.round(14 * Math.sqrt(1 - ((j - 16) / 14) ** 2)); if (q) { rect(g, '#ffc53d', mid - q, y + 3 + j, q * 2, 1); if (j > 1 && j < 27 && q > 3) { rect(g, '#ff5a6e', mid - q + 2, y + 3 + j, q - 2, 1); rect(g, '#d23a50', mid, y + 3 + j, q - 2, 1); } } }
+      rect(g, '#ffffff', mid - 2, y + 9, 4, 16); rect(g, '#ffffff', mid - 7, y + 14, 14, 4);
     } else {
       // two arcade machines
       for (const [mx, c, sc] of [[mid - 34, '#845ef7', '#4be0ff'], [mid + 6, '#ff5a6e', '#ffc53d']]) {
@@ -267,8 +279,8 @@ export function drawLobbyOver(kit, u, W, H, open) {
     kit.text(text, x, y - 7.8 * u, { size: 0.8, color: col, align: 'center', raw: true, edge: false });
     if (sub) { const sw = kit.width(sub, { small: true }) + 10 * u; kit.box(x - sw / 2, y - h - 11 * u, sw, 9 * u, K.blue, 4.5 * u); kit.text(sub, x, y - h - 8.8 * u, { small: true, color: '#ffffff', align: 'center', raw: true, edge: false, weight: 2 }); }
   };
-  for (const o of others.values()) if (o.seen && o.p) name(o.f, o.p.name, '#ffffff', DOES[o.p.doing]);
-  name(me, 'YOU', '#ffd86b', null);
+  for (const o of others.values()) if (o.seen && o.p) name(o.f, hostClan.tag(o.p.id) + o.p.name, '#ffffff', DOES[o.p.doing]);
+  name(me, hostClan.tag(A.myId()) + A.myName(), '#ffd86b', null);
   if (!open) return;
   const s = nearStation(me);
   if (s) {
@@ -279,7 +291,7 @@ export function drawLobbyOver(kit, u, W, H, open) {
 // the bar along the top: what you have, where to go
 export function drawLobbyBar(kit, u, W, H, inset) {
   if (kit.touch) return drawLobbyTop(kit, u, W, inset);
-  const y = 6 * u, h = 20 * u, tabs = [['rooms', 'PLAY'], ['shop', 'SKILLS'], ['closet', 'WARDROBE'], ['training', 'TRAINING'], ['bots', 'VS BOTS']];
+  const y = 6 * u, h = 20 * u, tabs = [['rooms', 'PLAY'], ['shop', 'SKILLS'], ['closet', 'WARDROBE'], ['training', 'TRAINING'], ['bots', 'VS BOTS'], ['clan', 'CLAN']];
   let right = W - 31 * u;   // (the gear's at the very right: see main.js)
   const cw = drawCoins(kit, u, right, y, true);
   right -= cw + 5 * u;
@@ -298,7 +310,7 @@ export function drawLobbyBar(kit, u, W, H, inset) {
 // (a phone: what you have along the very top, beside Roblox's own buttons; where to go in a row of its own under it, big
 // enough for a thumb, and clear of the chat's button at its left)
 function drawLobbyTop(kit, u, W, inset) {
-  const edge = 6 * u + hostSafe(1), tabs = [['rooms', 'PLAY'], ['shop', 'SKILLS'], ['closet', 'WARDROBE'], ['training', 'TRAINING'], ['bots', 'VS BOTS']];
+  const edge = 6 * u + hostSafe(1), tabs = [['rooms', 'PLAY'], ['shop', 'SKILLS'], ['closet', 'WARDROBE'], ['training', 'TRAINING'], ['bots', 'VS BOTS'], ['clan', 'CLAN']];
   let right = W - edge - 31 * u;   // (the gear: see main.js)
   right -= drawCoins(kit, u, right, 5 * u, true, 22 * u) + 6 * u;
   const n = hostHere.count(), t = `${n} HERE`, tw = kit.width(t, { small: true, weight: 2 }) + 19 * u;
@@ -307,8 +319,8 @@ function drawLobbyTop(kit, u, W, inset) {
     kit.box(right - tw + 6 * u, 14 * u, 4 * u, 4 * u, '#4be08a', 2 * u);
     kit.text(t, right - tw + 13 * u, 13.6 * u, { small: true, color: '#ffffff', raw: true, edge: false, weight: 2 });
   }
-  const left = hostSafe(-1) + hostTalk() + 6 * u, room = W - edge - left, gap = 4 * u, words = tabs.map(([, l]) => kit.width(l)), all = words.reduce((a, b) => a + b, 0) + gap * 4;
-  const pad = Math.max(6 * u, Math.min(24 * u, (room - all) / 5)), wide = all + pad * 5;
+  const left = hostSafe(-1) + hostTalk() + 6 * u, room = W - edge - left, gap = 4 * u, words = tabs.map(([, l]) => kit.width(l)), all = words.reduce((a, b) => a + b, 0) + gap * (tabs.length - 1);
+  const pad = Math.max(6 * u, Math.min(24 * u, (room - all) / tabs.length)), wide = all + pad * tabs.length;
   let x = Math.max(left, Math.min(W - edge - wide, W / 2 - wide / 2));
   tabs.forEach(([go, label], i) => { kit.button(`go:${go}`, x, 34 * u, words[i] + pad, 27 * u, label, { kind: i ? 'normal' : 'primary' }); x += words[i] + pad + gap; });
   if (performance.now() / 1000 - hostWallet.gotAt < 4) kit.toast(`+${hostWallet.got} COINS`, '#ffc53d');

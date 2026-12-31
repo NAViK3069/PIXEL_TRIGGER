@@ -46,6 +46,7 @@ return {
 	{ name = "arena/sound.js", parts = {"arena_sound"} },
 	{ name = "arena/touch.js", parts = {"arena_touch"} },
 	{ name = "arena/lobby.js", parts = {"arena_lobby"} },
+	{ name = "arena/clan.js", parts = {"arena_clan"} },
 	{ name = "arena/net.js", parts = {}, native = true },
 	{ name = "arena/online.js", parts = {"arena_online_1", "arena_online_2"} },
 	{ name = "arena/main.js", parts = {"arena_main_1", "arena_main_2", "arena_main_3", "arena_main_4"} },

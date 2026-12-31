@@ -7,6 +7,76 @@ local M_arena_net = R["arena/net.js"]
 local M_arena_skillfx = R["arena/skillfx.js"]
 local M_ui_kit = R["ui/kit.js"]
 local function hoist()
+	-- (a phone: the list, and three big buttons under it)
+	M.drawLobbyTouch = function(self, k, u, W, H)
+		local L = M.N.lobby
+		local list
+		do
+			local _t1 = L and L.list
+			list = (if _t1 ~= nil then _t1 else JS.arr({length = 0}))
+		end
+		local pw = math.min((k.room or 0/0) - 8 * (u or 0/0), 440 * (u or 0/0))
+		local px = math.floor((W or 0/0) / 2 - pw / 2 + 0.5)
+		local y = 4 * (u or 0/0)
+		local foot = 26 * (u or 0/0)
+		local ph = (H or 0/0) - y - foot - 8 * (u or 0/0)
+		local rowH = 24 * (u or 0/0)
+		local rows = math.max(1, math.floor((ph - 34 * (u or 0/0)) / rowH))
+		local pages = math.max(1, math.ceil((JS.len(list) or 0/0) / rows))
+		local asking = (G.performance:now() or 0/0) - (M.N.listAsked or 0/0) < 500
+		M.N.listPages = pages
+		local page = math.min(pages - 1, ((if M.N.listPage ~= nil then M.N.listPage else 0) or 0/0))
+		local cy = k:panel(px, y, pw, ph, {title = "FIND A ROOM", keep = 150 * (u or 0/0)})
+		k:button("refresh", px + pw - 70 * (u or 0/0), y + 3 * (u or 0/0), 64 * (u or 0/0), 17 * (u or 0/0), (if asking then "WAIT..." else "REFRESH"), {size = 0.85, disabled = asking})
+		if pages > 1 then
+			k:button("list-page", px + pw - 140 * (u or 0/0), y + 3 * (u or 0/0), 64 * (u or 0/0), 17 * (u or 0/0), "PAGE " .. JS.str(page + 1) .. "/" .. JS.str(pages), {size = 0.85})
+		end
+		local col = {name = px + 22 * (u or 0/0), mode = px + pw * 0.47, map = px + pw * 0.59, n = px + pw * 0.77, st = px + pw * 0.86}
+		for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = "name", "ROOM NAME", length = 2}), JS.arr({[0] = "mode", "MODE", length = 2}), JS.arr({[0] = "map", "MAP", length = 2}), JS.arr({[0] = "n", "IN IT", length = 2}), (JS.arr({[0] = "st", "STATE", length = 2})), length = 5}), -1 do
+			local key, label = _v[0], _v[1]
+			k:text(label, col[key], (cy or 0/0) + 3 * (u or 0/0), {small = true, color = M_ui_kit.K.faint})
+		end
+		do
+			for i = 0, rows - 1e-9 do
+				local r = list[page * rows + i]
+				local ry = ((cy or 0/0) + 11 * (u or 0/0) or 0/0) + i * rowH
+				local ty = (ry or 0/0) + (rowH - 9 * (u or 0/0)) / 2
+				k:rect(px + 5 * (u or 0/0), ry, pw - 10 * (u or 0/0), rowH - 2 * (u or 0/0), (if r and r ~= 0 and r ~= "" then M_ui_kit.K.tile else "rgba(0, 0, 0, 0.15)"))
+				if not (r and r ~= 0 and r ~= "") then
+					continue
+				end
+				local full = (r.n or 0/0) >= (r.max or 0/0)
+				local st = (if full then "WATCH" else (if r.playing and r.playing ~= 0 and r.playing ~= "" then "PLAYING" else "JOIN"))
+				if r.lock and r.lock ~= 0 and r.lock ~= "" then
+					M.drawLock(nil, k, u, px + 11 * (u or 0/0), ty)
+				end
+				k:text(JS.S.slice(G.String(nil, r.name), 0, 20), col.name, ty, {color = M_ui_kit.K.text, max = pw * 0.4})
+				do
+					local _t2 = k
+					local _t1 = M.MODE_NAME[r.mode]
+					_t2:text((if _t1 ~= nil then _t1 else r.mode), col.mode, ty, {color = M_ui_kit.K.muted, max = pw * 0.11})
+				end
+				k:text(JS.S.slice(JS.S.toUpperCase(G.String(nil, r.map)), 0, 9), col.map, ty, {color = M_ui_kit.K.muted, max = pw * 0.17})
+				k:text(JS.str(r.n) .. "/" .. JS.str(r.max), col.n, ty, {color = (if full then M_ui_kit.K.red else M_ui_kit.K.green)})
+				k:text(st, col.st, ty, {color = (if st == "WATCH" then M_ui_kit.K.gold else (if st == "JOIN" then M_ui_kit.K.green else M_ui_kit.K.red)), max = pw * 0.12})
+				k:hit("room:" .. JS.str(r.host), px + 5 * (u or 0/0), ry, pw - 10 * (u or 0/0), rowH - 2 * (u or 0/0))
+			end
+		end
+		if not (JS.len(list) and JS.len(list) ~= 0 and JS.len(list) ~= "") then
+			k:text("NO ROOMS YET - MAKE THE FIRST ONE", (W or 0/0) / 2, ((cy or 0/0) + 11 * (u or 0/0) or 0/0) + rowH * 1.4, {color = M_ui_kit.K.muted, align = "center", max = pw - 20 * (u or 0/0)})
+		end
+		local bw = math.floor((pw - 12 * (u or 0/0)) / 3)
+		local by = y + ph + 4 * (u or 0/0)
+		k:button("servers", px, by, bw, foot, "BACK", {kind = "danger"})
+		k:button("quick", px + bw + 6 * (u or 0/0), by, bw, foot, "QUICK JOIN")
+		k:button("create", px + (bw + 6 * (u or 0/0)) * 2, by, bw, foot, "CREATE ROOM", {kind = "primary"})
+		if M.N.creating and M.N.creating ~= 0 and M.N.creating ~= "" then
+			M.drawCreateBox(nil, k, u, W, H)
+		elseif M.N.joinAsk and M.N.joinAsk ~= 0 and M.N.joinAsk ~= "" then
+			M.drawPassBox(nil, k, u, W, H)
+		end
+	end
+
 	M.drawRoomTouch = function(self, k, u, W, H)
 		local host = M.N.mode == "host"
 		local me = M.N.members:find(function(_, m) return m.id == M_arena_net.myId(nil) end)
@@ -165,12 +235,7 @@ local function hoist()
 				local mid = (sy or 0/0) + (sh - 7 * (u or 0/0)) / 2
 				if x.k == "p" then
 					local tag = (if isHost then "HOST" else (if JS.truthy(person and person.ready) then "READY" else "NOT READY"))
-					local nw
-					do
-						local _t2 = k
-						local _t1 = person and person.name
-						nw = _t2:text((if _t1 ~= nil then _t1 else "..."), tx, ((sy or 0/0) + sh / 2 or 0/0) - 9.5 * (u or 0/0), {color = "#ffffff", max = room - (if isHost then 11 * (u or 0/0) else 0)})
-					end
+					local nw = k:text((if person and person ~= 0 and person ~= "" then JS.add(G.hostClan:tag(person.id), person.name) else "..."), tx, ((sy or 0/0) + sh / 2 or 0/0) - 9.5 * (u or 0/0), {color = "#ffffff", max = room - (if isHost then 11 * (u or 0/0) else 0)})
 					if isHost then
 						M.drawCrown(nil, k, u, (JS.add(tx, nw) or 0/0) + 4 * (u or 0/0), ((sy or 0/0) + sh / 2 or 0/0) - 9.5 * (u or 0/0))
 					end
@@ -468,12 +533,7 @@ local function hoist()
 				if x.k == "p" then
 					local m = M.N.members:find(function(_, o) return o.id == x.id end)
 					local isHost = (M.N.room and M.N.room.hostId) == x.id
-					local nw
-					do
-						local _t2 = k
-						local _t1 = m and m.name
-						nw = _t2:text((if _t1 ~= nil then _t1 else "..."), sx + 14 * (u or 0/0), (sy or 0/0) + 1.5 * (u or 0/0), {color = "#ffffff", size = 0.85})
-					end
+					local nw = k:text((if m and m ~= 0 and m ~= "" then JS.add(G.hostClan:tag(m.id), m.name) else "..."), sx + 14 * (u or 0/0), (sy or 0/0) + 1.5 * (u or 0/0), {color = "#ffffff", size = 0.85, max = colW - (if host and not isHost and not M.N.playing then 120 else 74) * (u or 0/0)})
 					if isHost then
 						M.drawCrown(nil, k, u, (sx + 14 * (u or 0/0) + (nw or 0/0) or 0/0) + 4 * (u or 0/0), (sy or 0/0) + 2 * (u or 0/0))
 					end
@@ -907,7 +967,6 @@ local function run()
 	-- Timers that run on down past nothing are cut off at nothing, so they don't look changed for ever.
 	M.F_RULES = JS.ordered({
 			flipT = "run",
-			flipDir = "once",
 			exposeT = 0.1,
 			hurtT = "up",
 			lastFireT = "up",
@@ -947,7 +1006,7 @@ local function run()
 			rollCrouch = 0.01,
 			boostT = 0.1,
 			jamT = "down",
-		}, {"flipT", "flipDir", "exposeT", "hurtT", "lastFireT", "beamT", "deadT", "flash", "throwT", "pose", "animT", "frame", "state", "sq", "sqV", "settle", "tilt", "blinkIn", "blinkLeft", "climbT", "aimTarget", "pickupPressed", "trail", "triggerHeld", "hp", "stamina", "skillCD", "shield", "grenadeCD", "respawnT", "staminaRest", "coyote", "hookGap", "padT", "jumpBuf", "dropT", "ladderCool", "rollCool", "rollCrouch", "boostT", "jamT"})
+		}, {"flipT", "exposeT", "hurtT", "lastFireT", "beamT", "deadT", "flash", "throwT", "pose", "animT", "frame", "state", "sq", "sqV", "settle", "tilt", "blinkIn", "blinkLeft", "climbT", "aimTarget", "pickupPressed", "trail", "triggerHeld", "hp", "stamina", "skillCD", "shield", "grenadeCD", "respawnT", "staminaRest", "coyote", "hookGap", "padT", "jumpBuf", "dropT", "ladderCool", "rollCool", "rollCrouch", "boostT", "jamT"})
 	M.GUN_RULES = JS.ordered({
 			waitTotal = "once",
 			cooldown = "down",
@@ -1038,6 +1097,9 @@ local function run()
 	M.GHOST_LOOKS = JS.arr({[0] = "animT", "frame", "state", "sq", "sqV", "settle", "climbT", "blinkIn", "blinkLeft", "pose", "flash", "hurtT", "grenadeCD", "lastFireT", "fade", "trail", "flipT", "flipDir", length = 18})
 	M.handGame = nil
 	M.NO_PRESS = JS.assign(JS.ordered({}, {}), G.Object:fromEntries(M.PRESSES:map(function(_, k) return JS.arr({[0] = k, false, length = 2}) end)), JS.ordered({slot = 0, cycle = 0}, {"slot", "cycle"}))
+	-- (the host) everything goes out whole next time
+	M.againAt = -1000000000
+	M.againDue = false
 	-- ---------- rooms ----------
 	-- how many can play in the room: its slots that aren't closed or bots
 	M.roomSize = function(_) return M.N.slots:filter(function(_, x) return x.k == "open" or x.k == "p" end).length end
@@ -1047,6 +1109,7 @@ local function run()
 	M.watchers = function(_) return M.N.members:filter(function(_, m) return (M.seatOf(nil, m.id) or 0/0) < 0 end) end
 	-- A button that does something drastic asks first: the first click arms it (SURE?), a second within 2.5 s does it.
 	M.asking = function(_, id) return (M.N.confirm and M.N.confirm.id) == id and (G.performance:now() or 0/0) - (M.N.confirm.at or 0/0) < 2500 end
+	M.wrong = G.Map.new()
 	-- ---------- TRAINING, together ----------
 	-- A training room has no lobby list and no slots. Its host opens it from training itself and gets a code - the first
 	-- letter the server, the rest at random - and anyone else in training types the code in (TAB, ROOM) and is brought

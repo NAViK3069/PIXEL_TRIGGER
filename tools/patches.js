@@ -232,3 +232,40 @@ module.exports.push(...require('./patches-smooth.js'));
   o("Math.cos(b.a - a.a)) * k;\n", "Math.cos(b.a - a.a)) * k;\n      if (a.fc !== b.fc) { const cs = Math.cos(aim); fc = cs > 0.15 ? 1 : cs < -0.15 ? -1 : a.fc; }   // (turning round between the two: as the aim goes over)\n");
   o("    f.y = y;\n    f.aim = aim;\n", "    f.y = y;\n    f.aim = aim;\n    f.facing = fc;\n    f.aimTarget = null;\n");
 }
+
+// Rooms: getting back into one.
+{
+  const o = (a, b, ...r) => module.exports.push(['arena/online.js', a, b, ...r]);
+  // who's banned is this room's business: not the next one's
+  o("    N.pass = pass;\n    N.made = Date.now();\n", "    N.pass = pass;\n    N.banned.clear();\n    N.made = Date.now();\n");
+  // the list may still have whoever ran it before (us, even): whoever runs it now answers
+  o("    N.room = await GameRoom.open(N.server, ad.host, ad.rid);\n    N.mode = 'client';\n    N.welcomed = false;\n    N.members = [];\n    N.roomName = ad.name;\n    hookRoom();\n    // no answer from the host for a while: give up\n    const r = N.room;\n",
+    "    N.room = await GameRoom.open(N.server, ad.host === myId() ? null : ad.host, ad.rid);\n    N.mode = 'client';\n    N.welcomed = false;\n    N.members = [];\n    N.roomName = ad.name;\n    hookRoom();\n    // no answer from the host for a while: give up\n    const r = N.room;\n    const whoever = () => { if (N.room !== r || N.welcomed) return; r.hostId = null; r.send({ t: 'hello', name: N.name, skill: N.skill, skin: mySkin(), pass: N.joinPass }); };\n    setTimeout(whoever, ad.host === myId() ? 50 : 3000);\n");
+}
+
+// What runs by itself on every screen (a flash, a kick, the time since a hit) is only told when it starts again. But it
+// starts at the same number each time, and what's the same as was last sent wasn't sent: the others weren't seen to flash
+// when hit again, nor their guns to kick. And which way they somersault was told only once.
+{
+  const o = (a, b, ...r) => module.exports.push(['arena/online.js', a, b, ...r]);
+  o("flipT: 'run', flipDir: 'once',", "flipT: 'run',");
+  // (the rest of it is in tools/luau/arena__online.js/changed.luau)
+}
+
+// What's in their hands: only what's changed of it is told - but someone who changes gun (or takes a knife from a skill, and
+// goes back to their fists) has a new one of it made on the others' screens, which knew nothing of the rounds in it, or
+// of the swing under way, till it was all told again some seconds later. So a thing newly in hand is told whole.
+{
+  const o = (a, b, ...r) => module.exports.push(['arena/online.js', a, b, ...r]);
+  o("  if (f.gun) {\n    const d = changed(f.gun,", "  if (f.gun && last.$gunIs !== f.gun) N.sent.delete(f.gun);\n  if (last.$meleeIs !== f.melee) N.sent.delete(f.melee);\n  last.$gunIs = f.gun;\n  last.$meleeIs = f.melee;\n  if (f.gun) {\n    const d = changed(f.gun,");
+  // a room that's gone since the list was read: the list's read again
+  o("    say('COULD NOT JOIN');\n    console.error(e);\n    N.busy = '';\n", "    say('THAT ROOM IS GONE');\n    N.busy = '';\n    N.lobby?.refresh();\n");
+}
+
+// Your own name's over your head too, all the time, as everyone else's is (it was YOU, and only before a round).
+module.exports.push(['arena/main.js', "name = you ? 'YOU' : f.name, w = textWidth(name);\n    if (!you || state === 'intro') drawText(", "as = f.isDecoy ? f.owner ?? f : f, name = hostClan.tag(as === player && !as.peer ? online.me() : as.peer) + (as === player && f.name === 'YOU' ? online.debug.name : f.name), w = textWidth(name);\n    drawText("]);
+
+// Whose clan they're in, before their names: in a room's places, and in the scores.
+module.exports.push(['arena/main.js', "const nw = kit.text(me ? `${f.name === 'YOU' ? 'YOU' : f.name + ' (YOU)'}` : f.name, col.name, y,", "const nw = kit.text(hostClan.tag(me && !f.peer ? online.me() : f.peer) + (me ? `${f.name === 'YOU' ? 'YOU' : f.name + ' (YOU)'}` : f.name), col.name, y,"]);
+module.exports.push(['arena/online.js', "k.text(m?.name ?? '...', sx + 14 * u, sy + 1.5 * u, { color: '#ffffff', size: 0.85 })", "k.text(m ? hostClan.tag(m.id) + m.name : '...', sx + 14 * u, sy + 1.5 * u, { color: '#ffffff', size: 0.85, max: colW - (host && !isHost && !N.playing ? 120 : 74) * u })"]);
+module.exports.push(...require('./patches-guard.js'));

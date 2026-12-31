@@ -41,7 +41,9 @@ function(self, key, o, rules, leave)
 		local s = M.ser(nil, v, 1)
 		if s == nil then return end
 		local j = G.JSON:stringify(s)
-		if last[k] ~= j then out[k] = s; last[k] = j end
+		-- (what's told by a rule has started again: said even if it's the same number as last time, or a second hit's flash,
+		-- a second shot's kick, wouldn't be seen by the others)
+		if last[k] ~= j or (not first and type(rule) == "string") then out[k] = s; last[k] = j end
 	end
 	for _, k in JS.keyList(o) do
 		if type(k) == "string" and not SKIP:has(k) and (string.byte(k) ~= 95 or k == "_reserve") and not (leave and leave:has(k)) then
@@ -53,6 +55,8 @@ function(self, key, o, rules, leave)
 	for k in known do
 		if o[k] == nil and not (leave and leave:has(k)) then send(k, nil) end
 	end
+	-- (a reload cut short just as the mag came out: the others may have gone a moment further with it, and have it out)
+	if out.reload ~= nil and rules == M.GUN_RULES and o.magless ~= nil then out.magless = o.magless end
 	N.sent:set(key, last)
 	return out
 end

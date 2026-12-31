@@ -24,6 +24,7 @@ local M_arena_visor = R["arena/visor.js"]
 local M_arena_cloakfx = R["arena/cloakfx.js"]
 local M_arena_adapt = R["arena/adapt.js"]
 local M_arena_sound = R["arena/sound.js"]
+local M_arena_clan = R["arena/clan.js"]
 local function hoist()
 	-- Under your card, top left: what you're adapted to (the oldest first: the one a new one would push out), and what
 	-- you're adapting to now.
@@ -1191,11 +1192,10 @@ local function hoist()
 			local x = math.floor((f.x or 0/0) + 0.5)
 			local y = math.floor((f.y or 0/0) - (if f.bow and f.bow ~= 0 and f.bow ~= "" then 48 else 36) + 0.5)
 			local you = f == M.player and not M_arena_online.online.watching
-			local name = (if you then "YOU" else f.name)
+			local as = (if f.isDecoy and f.isDecoy ~= 0 and f.isDecoy ~= "" then (if f.owner ~= nil then f.owner else f) else f)
+			local name = JS.add(G.hostClan:tag((if as == M.player and not (as.peer and as.peer ~= 0 and as.peer ~= "") then M_arena_online.online:me() else as.peer)), (if as == M.player and f.name == "YOU" then M_arena_online.online.debug.name else f.name))
 			local w = M_ui_font.textWidth(nil, name)
-			if not you or M.state == "intro" then
-				M_ui_font.drawText(nil, ctx, name, x - math.floor((w or 0/0) / 2), y - 8, 1, M.tagColor(nil, f))
-			end
+			M_ui_font.drawText(nil, ctx, name, x - math.floor((w or 0/0) / 2), y - 8, 1, M.tagColor(nil, f))
 			-- a training dummy: what it's taking, a second at a time, over its name
 			if JS.truthy(f._hits and JS.len(f._hits)) then
 				local now = (G.performance:now() or 0/0) / 1000
@@ -1433,7 +1433,7 @@ local function hoist()
 			M.drawSpectating(nil, u, W, H)
 		end
 		local menus = M.onMenu(nil) or M_arena_online.online:isScreen(M.state)
-		if not M.soundPanel and not (M.locker and M.locker ~= 0 and M.locker ~= "") and not (M.picker and M.picker ~= 0 and M.picker ~= "") and M.state ~= "shop" and M.state ~= "match" and (menus or not M.touch and not M.uiHidden) then
+		if not M.soundPanel and not (M.locker and M.locker ~= 0 and M.locker ~= "") and not (M.picker and M.picker ~= 0 and M.picker ~= "") and M.state ~= "shop" and M.state ~= "clan" and M.state ~= "match" and (menus or not M.touch and not M.uiHidden) then
 			-- (a phone: in the lobby - the other screens fill it)
 			if not M.touch then
 				M.kit:gear("gear", (W or 0/0) - 26 * (u or 0/0), 6 * (u or 0/0), 20 * (u or 0/0))
@@ -1472,6 +1472,9 @@ local function hoist()
 		end
 		if M.state == "shop" then
 			return M_arena_lobby.drawShop(nil, M.kit, u, W, H)
+		end
+		if M.state == "clan" then
+			return M_arena_clan.drawClan(nil, M.kit, u, W, H)
 		end
 		if M.state == "soon" then
 			return M.drawSoon(nil, ctx, u, W, H)
@@ -2131,7 +2134,7 @@ local function hoist()
 						local me = f == M.player and not M_arena_online.online.watching
 						M.kit:rect(px + 4 * (u or 0/0), (y or 0/0) - 2 * (u or 0/0), pw - 8 * (u or 0/0), rowH, (if me then M_ui_kit.K.row else (if JS.truthy(math.fmod((i or 0/0), 2)) then M_ui_kit.K.rowAlt else "rgba(0, 0, 0, 0)")))
 						M.kit:rect(px + 10 * (u or 0/0), y, 6 * (u or 0/0), 7 * (u or 0/0), M.tagColor(nil, f))
-						local nw = M.kit:text((if me then JS.str((if f.name == "YOU" then "YOU" else JS.str(f.name) .. " (YOU)")) else f.name), col.name, y, {color = (if f.alive and f.alive ~= 0 and f.alive ~= "" then "#ffffff" else M_ui_kit.K.muted)})
+						local nw = M.kit:text(JS.add(G.hostClan:tag((if me and not (f.peer and f.peer ~= 0 and f.peer ~= "") then M_arena_online.online:me() else f.peer)), (if me then JS.str((if f.name == "YOU" then "YOU" else JS.str(f.name) .. " (YOU)")) else f.name)), col.name, y, {color = (if f.alive and f.alive ~= 0 and f.alive ~= "" then "#ffffff" else M_ui_kit.K.muted)})
 						local crowned
 						do
 							local _t1 = M_arena_online.online.active and f.peer
@@ -3088,29 +3091,6 @@ local function hoist()
 		f.skill = (if M.SKILL_INFO:some(function(_, k) return k.key == skill end) then skill else nil)
 		M.game.fighters:push(f)
 		return f
-	end
-
-	-- typing the code: letters and numbers, BACKSPACE, ENTER joins, M stops
-	M.trainTyping = function(self)
-		for _, code in JS.of(M.input.pressed) do
-			if code == "Enter" then
-				local v = M.trainEdit.draft
-				M.trainEdit = nil
-				M_arena_online.online:joinTrainRoom(v)
-				return
-			end
-			if code == "Escape" then
-				M.trainEdit = nil
-				return
-			end
-			if code == "Backspace" then
-				M.trainEdit.draft = JS.S.slice(M.trainEdit.draft, 0, -1)
-			elseif (JS.len(M.trainEdit.draft) or 0/0) < 5 and JS.truthy(JS.S.startsWith(code, "Key")) then
-				M.trainEdit.draft = JS.add(M.trainEdit.draft, JS.S.slice(code, 3))
-			elseif (JS.len(M.trainEdit.draft) or 0/0) < 5 and JS.truthy(JS.S.startsWith(code, "Digit")) then
-				M.trainEdit.draft = JS.add(M.trainEdit.draft, JS.S.slice(code, 5))
-			end
-		end
 	end
 end
 local function run()

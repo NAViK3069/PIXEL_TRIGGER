@@ -22,9 +22,26 @@ local L = T:layout()
 local function button(id) for _, b in H.JS.of(L.list) do if b.id == id then return b end end end
 local p = M.player
 M.bots = H.JS.arr({ length = 0 })   -- (the bots stand still: nobody gets in the way)
+-- (somewhere with room to walk both ways: they may have started right by a wall)
+do
+	local lv, best = M.game.level, nil
+	for ty = 3, lv.h - 2 do
+		local run = 0
+		for tx = 1, lv.w - 2 do
+			local open = lv:solidAt(tx * 16 + 8, ty * 16 + 8)
+			for u = 1, 3 do if lv:solidAt(tx * 16 + 8, (ty - u) * 16 + 8) then open = false end end
+			run = if open then run + 1 else 0
+			if run >= 14 and not best then best = { (tx - 6.5) * 16 + 8, ty * 16 } end
+		end
+	end
+	assert(best, "nowhere to walk")
+	p.x, p.y, p.vx, p.vy = best[1], best[2], 0, 0
+	M.game.props = H.JS.arr({ length = 0 })
+	go(20)
+end
 local x0 = p.x
 ev("pointerdown", 12, L.mx, L.my); ev("pointermove", 12, L.mx + L.R, L.my); go(40)
-check("left stick right: walks", p.x > x0 + 20, string.format("%.1f from %.1f, vx %.1f, keys %s", p.x - x0, x0, p.vx, tostring(M.input.keys:has("KeyD"))))
+check("left stick right: walks", p.x > x0 + 20, string.format("%.1f from %.1f, vx %.1f, keys %s", p.x - x0, x0, p.vx, tostring(M.input.keys:has("KeyD"))) .. " on " .. tostring(M.mapKey or M.game.mapKey or M.settings.map))
 ev("pointermove", 12, L.mx - L.R, L.my); x0 = p.x; go(40); check("left stick left: walks back", p.x < x0 - 10, p.x - x0)
 ev("pointerup", 12, L.mx, L.my); go(20); x0 = p.x; go(10); check("let go: stands", math.abs(p.x - x0) < 3)
 local ammo = p.gun and p.gun.ammo

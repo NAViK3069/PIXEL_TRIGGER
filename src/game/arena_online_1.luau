@@ -304,7 +304,9 @@ local function hoist()
 		local s = M.ser(nil, v, 1)
 		if s == nil then return end
 		local j = G.JSON:stringify(s)
-		if last[k] ~= j then out[k] = s; last[k] = j end
+		-- (what's told by a rule has started again: said even if it's the same number as last time, or a second hit's flash,
+		-- a second shot's kick, wouldn't be seen by the others)
+		if last[k] ~= j or (not first and type(rule) == "string") then out[k] = s; last[k] = j end
 	end
 	for _, k in JS.keyList(o) do
 		if type(k) == "string" and not SKIP:has(k) and (string.byte(k) ~= 95 or k == "_reserve") and not (leave and leave:has(k)) then
@@ -316,6 +318,8 @@ local function hoist()
 	for k in known do
 		if o[k] == nil and not (leave and leave:has(k)) then send(k, nil) end
 	end
+	-- (a reload cut short just as the mag came out: the others may have gone a moment further with it, and have it out)
+	if out.reload ~= nil and rules == M.GUN_RULES and o.magless ~= nil then out.magless = o.magless end
 	N.sent:set(key, last)
 	return out
 end
@@ -336,6 +340,14 @@ end
 			last.slot = nil
 			last.quick = nil
 		end
+		if f.gun and f.gun ~= 0 and f.gun ~= "" and last["$gunIs"] ~= f.gun then
+			M.N.sent:delete(f.gun)
+		end
+		if last["$meleeIs"] ~= f.melee then
+			M.N.sent:delete(f.melee)
+		end
+		last["$gunIs"] = f.gun
+		last["$meleeIs"] = f.melee
 		if f.gun and f.gun ~= 0 and f.gun ~= "" then
 			local d = M.changed(nil, f.gun, G.Object:assign(G.Object:create(nil), f.gun, {_reserve = JS.get(f.gun, "reserve", "get_reserve")}), M.GUN_RULES)
 			if JS.truthy(G.Object:keys(d).length) or last["$gun"] ~= f.gun.def.key then
@@ -1215,6 +1227,7 @@ end
 					e.pace = (e.pace or 0/0) - 0.016666666666666666
 					e.bank = (e.bank or 0/0) - 0.016666666666666666
 					e.ack = c.seq
+					G.hostGuard:near(f, c)
 					if c.pickup and c.pickup ~= 0 and c.pickup ~= "" then
 						f.pickupPressed = true
 					end
@@ -1245,6 +1258,15 @@ end
 	end
 
 	-- (the host) the state of the game out to everyone
+	M.hostWent = function(self, wonBy)
+		if M.N.mode == "host" and M.N.room and M.N.room ~= 0 and M.N.room ~= "" and not (M.N.training and M.N.training ~= 0 and M.N.training ~= "") then
+			M.N.room:went(M.N.members:filter(function(_, m) return m.id ~= M_arena_net.myId(nil) end):map(function(_, m)
+					local f = M.A.game.fighters:find(function(_, x) return x.peer == m.id and not (x.isDecoy and x.isDecoy ~= 0 and x.isDecoy ~= "") end)
+					return (if f and f ~= 0 and f ~= "" then {id = m.id, won = not not JS.truthy(wonBy(nil, f)), kills = (if f.kills ~= nil then f.kills else 0)} else nil)
+				end):filter(G.Boolean))
+		end
+	end
+
 	M.hostFrame = function(self, dt)
 		if M.N.mode ~= "host" or not M.N.playing or not (M.N.room and M.N.room ~= 0 and M.N.room ~= "") then
 			return
@@ -2164,7 +2186,23 @@ end
 		M.N.later = JS.arr({length = 0})
 	end
 
-	-- (the host) everything goes out whole next time
+	M.againSoon = function(self)
+		local wait = ((M.againAt or 0/0) + 400 or 0/0) - (G.performance:now() or 0/0)
+		if wait <= 0 then
+			M.againAt = G.performance:now()
+			M.sendAllAgain(nil)
+		elseif not M.againDue then
+			M.againDue = true
+			G.setTimeout(nil, function(_)
+					M.againDue = false
+					M.againAt = G.performance:now()
+					if M.N.mode == "host" then
+						M.sendAllAgain(nil)
+					end
+				end, wait)
+		end
+	end
+
 	M.sendAllAgain = function(self)
 		M.N.sent = G.WeakMap.new()
 		M.N.listSent = {}
@@ -2268,6 +2306,7 @@ end
 			return
 		end
 		M.N.room:send({t = "kicked", ban = ban}, id)
+		M.N.room:bar(id, ban)
 		M.N.banned:set(id, (if ban then math.huge else (G.performance:now() or 0/0) + 60000))
 		M.N.members = M.N.members:filter(function(_, x) return x ~= m end)
 		for _, x in JS.nextItem, M.N.slots, -1 do
@@ -2296,6 +2335,7 @@ end
 		end
 		M.N.room:send({t = "pass", pass = M.N.pass}, id)
 		M.N.room:send({t = "host", to = id, st = M.roomState(nil)})
+		M.N.room:handTo(id)
 		if M.N.lobby then
 			M.N.lobby:advertise(nil)
 		end
@@ -2349,6 +2389,7 @@ end
 		if M.N.mode ~= "host" then
 			return
 		end
+		M.N.room:admit(M.N.members:map(function(_, m) return m.id end))
 		M.N.room:send(M.roomState(nil))
 		if M.N.lobby then
 			M.N.lobby:advertise(M.lobbyAd(nil))
@@ -2372,7 +2413,11 @@ end
 		end
 		local r = M.N.room
 		local members = M.N.members:filter(function(_, m) return m.id ~= id end)
-		local heir = members:find(function(_, m) return m.id == M_arena_net.myId(nil) or r.peers:has(m.id) end)
+		local heir
+		do
+			local _t1 = members:find(function(_, m) return m.id == r.heir end)
+			heir = (if _t1 ~= nil then _t1 else members:find(function(_, m) return m.id == M_arena_net.myId(nil) or r.peers:has(m.id) end))
+		end
 		if not (heir and heir ~= 0 and heir ~= "") then
 			M.leaveRoom(nil, true)
 			M.say(nil, "THE HOST LEFT - THE ROOM IS GONE")
@@ -2546,6 +2591,23 @@ end
 		M.A.state = "lobby"
 	end
 
+	M.triedWrong = function(self, from, pass)
+		if not (pass and pass ~= 0 and pass ~= "") then
+			return
+		end
+		local n
+		do
+			local _t1 = M.wrong:get(from)
+			n = ((if _t1 ~= nil then _t1 else 0) or 0/0) + 1
+		end
+		M.wrong:set(from, n)
+		if (n or 0/0) >= 5 then
+			M.wrong:delete(from)
+			M.N.banned:set(from, (G.performance:now() or 0/0) + 60000)
+			M.N.room:bar(from, false)
+		end
+	end
+
 	M.createRoom = function(self, name, pass)
 		if name == nil then
 			name = ""
@@ -2565,6 +2627,7 @@ end
 						M.N.roomName = (if _t2 and _t2 ~= 0 and _t2 ~= "" and _t2 == _t2 then _t2 else JS.str(M.N.name) .. "'S ROOM")
 					end
 					M.N.pass = pass
+					M.N.banned:clear()
 					M.N.made = G.Date:now()
 					M.N.playing = false
 					M.N.members = JS.arr({[0] = {id = M_arena_net.myId(nil), name = M.N.name, skill = M.N.skill, skin = M.mySkin(nil), ready = true}, length = 1})
@@ -2600,7 +2663,7 @@ end
 			M.N.busy = JS.str((if (ad.n or 0/0) >= (ad.max or 0/0) then "GOING IN TO WATCH" else "JOINING")) .. " " .. JS.str(ad.name) .. "..."
 			do
 				local _ok1, _s1, _v1 = JS.pcall(function()
-					M.N.room = JS.await(M_arena_net.GameRoom:open(M.N.server, ad.host, ad.rid))
+					M.N.room = JS.await(M_arena_net.GameRoom:open(M.N.server, (if ad.host == M_arena_net.myId(nil) then nil else ad.host), ad.rid))
 					M.N.mode = "client"
 					M.N.welcomed = false
 					M.N.members = JS.arr({length = 0})
@@ -2608,6 +2671,14 @@ end
 					M.hookRoom(nil)
 					-- no answer from the host for a while: give up
 					local r = M.N.room
+					local whoever = function(_)
+							if M.N.room ~= r or M.N.welcomed and M.N.welcomed ~= 0 and M.N.welcomed ~= "" then
+								return
+							end
+							r.hostId = nil
+							r:send({t = "hello", name = M.N.name, skill = M.N.skill, skin = M.mySkin(nil), pass = M.N.joinPass})
+						end
+					G.setTimeout(nil, whoever, (if ad.host == M_arena_net.myId(nil) then 50 else 3000))
 					G.setTimeout(nil, function(_)
 							if M.N.room == r and not (M.N.welcomed and M.N.welcomed ~= 0 and M.N.welcomed ~= "") then
 								M.leaveRoom(nil, true)
@@ -2619,9 +2690,11 @@ end
 					JS.caught(_s1)
 					_ok1, _s1, _v1 = JS.pcall(function()
 						local e = JS.errorOf(_s1)
-						M.say(nil, "COULD NOT JOIN")
-						G.console:error(e)
+						M.say(nil, (if (e and e.message) == "barred" then "YOU WERE KICKED - TRY AGAIN LATER" else (if (e and e.message) == "full" then "THAT ROOM IS FULL" else "THAT ROOM IS GONE")))
 						M.N.busy = ""
+						if M.N.lobby then
+							M.N.lobby:refresh()
+						end
 					end)
 				end
 				if not _ok1 then error(_s1, 0) end
@@ -2749,7 +2822,7 @@ end
 				end
 				for _, raw in JS.of(JS.S.slice(p.c, 0, 60)) do
 					local c = M.decodeCmd(nil, raw)
-					if c and (c.seq or 0/0) > (e.last or 0/0) then
+					if c and (c.seq or 0/0) > (e.last or 0/0) and JS.truthy(G.hostGuard:seq(e, c.seq, now)) then
 						e.last = c.seq
 						e.q:push(c)
 					end
@@ -2759,7 +2832,11 @@ end
 				end
 			end
 		r.onSnap = function(_, s, from)
-				if M.N.mode ~= "client" or from ~= r.hostId or M.N.out or (s.rt or 0/0) < (M.N.snapRt or 0/0) then
+				if M.N.mode ~= "client" or from ~= r.hostId or M.N.out then
+					return
+				end
+				s = G.hostGuard:snap(s)
+				if not (s and s ~= 0 and s ~= "") or (s.rt or 0/0) < (M.N.snapRt or 0/0) then
 					return
 				end
 				M.N.snapRt = s.rt
@@ -2772,22 +2849,22 @@ end
 	end
 
 	M.hostMsg = function(self, m, from)
+		if not (m and m ~= 0 and m ~= "") or JS.typeof(m.t) ~= "string" or not JS.truthy(G.hostGuard:spend(from, m.t)) then
+			return
+		end
 		if m.t == "hello" and M.N.training and M.N.training ~= 0 and M.N.training ~= "" then
 			return M.trainHello(nil, m, from)
 		end
 		if m.t == "hello" then
 			-- into an open slot - or, with the game going or no slot open, in to watch (their own seat, if they're coming back to it)
-			local name
-			do
-				local _t1 = JS.S.slice(G.String(nil, (if m.name ~= nil then m.name else "")), 0, 12)
-				name = (if _t1 and _t1 ~= 0 and _t1 ~= "" and _t1 == _t1 then _t1 else "PLAYER")
-			end
+			local name = G.hostGuard:name(from, "")
 			local had = M.N.members:find(function(_, x) return x.id == from end)
 			if (M.N.banned:get(from) or 0/0) > (G.performance:now() or 0/0) then
 				return M.N.room:send({t = "no", why = (if M.N.banned:get(from) == math.huge then "YOU ARE BANNED FROM THAT ROOM" else "YOU WERE KICKED - TRY AGAIN LATER")}, from)
 			end
 			if not (had and had ~= 0 and had ~= "") and M.N.pass and M.N.pass ~= "" and m.pass ~= M.N.pass then
-				return M.N.room:send({t = "no", why = (if m.pass and m.pass ~= 0 and m.pass ~= "" then "WRONG PASSWORD" else "THAT ROOM HAS A PASSWORD")}, from)
+				M.N.room:send({t = "no", why = (if m.pass and m.pass ~= 0 and m.pass ~= "" then "WRONG PASSWORD" else "THAT ROOM HAS A PASSWORD")}, from)
+				return M.triedWrong(nil, from, m.pass)
 			end
 			if not (had and had ~= 0 and had ~= "") then
 				local free = (if M.N.playing then -1 else M.N.slots:findIndex(function(_, x) return x.k == "open" end))
@@ -2797,7 +2874,14 @@ end
 				if (free or 0/0) >= 0 then
 					M.moveTo(nil, from, free)
 				end
-				M.N.members:push({id = from, name = name, skill = (if JS.truthy(G.hostHere:has(from, m.skill)) then (if m.skill ~= nil then m.skill else nil) else "grapple"), skin = (if JS.typeof(m.skin) == "string" then m.skin else nil), ready = false, out = M.N.playing})
+				do
+					local _t5 = M.N.members
+					local _t2 = from
+					local _t3 = name
+					local _t4 = (if JS.truthy(G.hostHere:has(from, m.skill)) then (if m.skill ~= nil then m.skill else nil) else "grapple")
+					local _t1 = G.hostGuard:skin(m.skin)
+					_t5:push({id = _t2, name = _t3, skill = _t4, skin = (if _t1 ~= nil then _t1 else nil), ready = false, out = M.N.playing})
+				end
 			else
 				had.away = 0
 				had.out = false
@@ -2885,7 +2969,7 @@ end
 			M.shareRoom(nil)
 		elseif m.t == "resync" then
 			x.out = false
-			M.sendAllAgain(nil)
+			M.againSoon(nil)
 		elseif m.t == "bye" then
 			M.dropMember(nil, x)
 		end
@@ -2904,6 +2988,9 @@ end
 	end
 
 	M.clientMsg = function(self, m, from)
+		if not (m and m ~= 0 and m ~= "") or JS.typeof(m.t) ~= "string" then
+			return
+		end
 		-- (only the host says what goes - coming back, we don't know who that is till they answer)
 		if M.N.room.hostId == nil and (m.t == "welcome" or m.t == "no") then
 			M.N.room.hostId = from
@@ -2911,6 +2998,7 @@ end
 		if from ~= M.N.room.hostId then
 			return
 		end
+		m = G.hostGuard:fromHost(m)
 		if m.t == "welcome" then
 			M.N.welcomed = true
 			M.N.out = not not (m.out and m.out ~= 0 and m.out ~= "")
@@ -3221,15 +3309,12 @@ end
 					local ad = nil
 					do
 						local i = 0
-						while i < 24 and not (ad and ad ~= 0 and ad ~= "") do
+						while i < 2 and not (ad and ad ~= 0 and ad ~= "") do
 							do
-								ad = M.N.lobby:byCode(code)
-								if not (ad and ad ~= 0 and ad ~= "") then
-									if math.fmod(i, 4) == 3 then
-										M.N.lobby:refresh()
-									end
-									local _ = JS.await(M.sleep(nil, 250))
+								if i and i ~= 0 and i == i then
+									local _ = JS.await(M.sleep(nil, 700))
 								end
+								ad = JS.await(M.N.lobby:byCode(code))
 							end
 							i = i + 1
 						end
@@ -3275,17 +3360,14 @@ end
 
 	-- (the host) someone in with the code: a fighter of their own, by the way in
 	M.trainHello = function(self, m, from)
-		local name
-		do
-			local _t1 = JS.S.slice(G.String(nil, (if m.name ~= nil then m.name else "")), 0, 12)
-			name = (if _t1 and _t1 ~= 0 and _t1 ~= "" and _t1 == _t1 then _t1 else "PLAYER")
-		end
+		local name = G.hostGuard:name(from, "")
 		local had = M.N.members:find(function(_, x) return x.id == from end)
 		if (M.N.banned:get(from) or 0/0) > (G.performance:now() or 0/0) then
 			return M.N.room:send({t = "no", why = "YOU WERE KICKED - TRY AGAIN LATER"}, from)
 		end
 		if not (had and had ~= 0 and had ~= "") and m.pass ~= M.N.code then
-			return M.N.room:send({t = "no", why = "THAT CODE IS OUT OF DATE"}, from)
+			M.N.room:send({t = "no", why = "THAT CODE IS OUT OF DATE"}, from)
+			return M.triedWrong(nil, from, "?")
 		end
 		if not (had and had ~= 0 and had ~= "") and M.N.members.length >= 8 then
 			return M.N.room:send({t = "no", why = "THAT ROOM IS FULL"}, from)
@@ -3296,7 +3378,14 @@ end
 			M.N.members:push({id = from, name = name, role = "player"})
 		end
 		if not JS.truthy(M.A.game.fighters:some(function(_, f) return f.peer == from and not (f._goneAt and f._goneAt ~= 0 and f._goneAt ~= "") end)) then
-			M.A:trainJoin({id = from, name = name, skill = (if JS.typeof(m.skill) == "string" then m.skill else nil), skin = (if JS.typeof(m.skin) == "string" then m.skin else nil), i = M.N.members:findIndex(function(_, x) return x.id == from end)})
+			do
+				local _t5 = M.A
+				local _t2 = from
+				local _t3 = name
+				local _t4 = (if JS.typeof(m.skill) == "string" then m.skill else nil)
+				local _t1 = G.hostGuard:skin(m.skin)
+				_t5:trainJoin({id = _t2, name = _t3, skill = _t4, skin = (if _t1 ~= nil then _t1 else nil), i = M.N.members:findIndex(function(_, x) return x.id == from end)})
+			end
 		end
 		M.N.ctl:delete(from)
 		M.N.room:send({t = "welcome", training = true}, from)
@@ -3311,6 +3400,7 @@ end
 		if M.N.mode ~= "host" or not (M.N.room and M.N.room ~= 0 and M.N.room ~= "") then
 			return
 		end
+		M.N.room:admit(M.N.members:map(function(_, m) return m.id end))
 		M.N.room:send({
 				t = "troom",
 				name = M.N.roomName,
@@ -3390,6 +3480,12 @@ end
 		end
 		if M.N.room then
 			M.N.room:update(dt)
+		end
+		if M.N.mode == "client" and M.N.room and M.N.room ~= 0 and M.N.room ~= "" then
+			do
+				local _t3 = M.N.room:title()
+				M.N.roomName = (if _t3 ~= nil then _t3 else M.N.roomName)
+			end
 		end
 		-- the list of rooms, kept up: asked for whole every so often, as well as what the server sends by itself
 		if M.A.state == "net-lobby" and not (M.N.room and M.N.room ~= 0 and M.N.room ~= "") and (G.performance:now() or 0/0) - (M.N.listAsked or 0/0) > 5000 then
@@ -3957,76 +4053,6 @@ end
 		y = y + 10 * (u or 0/0)
 		k:button("back", px, y, 80 * (u or 0/0), 18 * (u or 0/0), "BACK", {kind = "danger"})
 		k:hints("CLICK A SERVER  CONNECT      ENTER  THE RECOMMENDED ONE      N  CHANGE NAME      M  BACK")
-	end
-
-	-- (a phone: the list, and three big buttons under it)
-	M.drawLobbyTouch = function(self, k, u, W, H)
-		local L = M.N.lobby
-		local list
-		do
-			local _t1 = L and L.list
-			list = (if _t1 ~= nil then _t1 else JS.arr({length = 0}))
-		end
-		local pw = math.min((k.room or 0/0) - 8 * (u or 0/0), 440 * (u or 0/0))
-		local px = math.floor((W or 0/0) / 2 - pw / 2 + 0.5)
-		local y = 4 * (u or 0/0)
-		local foot = 26 * (u or 0/0)
-		local ph = (H or 0/0) - y - foot - 8 * (u or 0/0)
-		local rowH = 24 * (u or 0/0)
-		local rows = math.max(1, math.floor((ph - 34 * (u or 0/0)) / rowH))
-		local pages = math.max(1, math.ceil((JS.len(list) or 0/0) / rows))
-		local asking = (G.performance:now() or 0/0) - (M.N.listAsked or 0/0) < 500
-		M.N.listPages = pages
-		local page = math.min(pages - 1, ((if M.N.listPage ~= nil then M.N.listPage else 0) or 0/0))
-		local cy = k:panel(px, y, pw, ph, {title = "FIND A ROOM", keep = 150 * (u or 0/0)})
-		k:button("refresh", px + pw - 70 * (u or 0/0), y + 3 * (u or 0/0), 64 * (u or 0/0), 17 * (u or 0/0), (if asking then "WAIT..." else "REFRESH"), {size = 0.85, disabled = asking})
-		if pages > 1 then
-			k:button("list-page", px + pw - 140 * (u or 0/0), y + 3 * (u or 0/0), 64 * (u or 0/0), 17 * (u or 0/0), "PAGE " .. JS.str(page + 1) .. "/" .. JS.str(pages), {size = 0.85})
-		end
-		local col = {name = px + 22 * (u or 0/0), mode = px + pw * 0.47, map = px + pw * 0.59, n = px + pw * 0.77, st = px + pw * 0.86}
-		for _, _v in JS.nextItem, JS.arr({[0] = JS.arr({[0] = "name", "ROOM NAME", length = 2}), JS.arr({[0] = "mode", "MODE", length = 2}), JS.arr({[0] = "map", "MAP", length = 2}), JS.arr({[0] = "n", "IN IT", length = 2}), (JS.arr({[0] = "st", "STATE", length = 2})), length = 5}), -1 do
-			local key, label = _v[0], _v[1]
-			k:text(label, col[key], (cy or 0/0) + 3 * (u or 0/0), {small = true, color = M_ui_kit.K.faint})
-		end
-		do
-			for i = 0, rows - 1e-9 do
-				local r = list[page * rows + i]
-				local ry = ((cy or 0/0) + 11 * (u or 0/0) or 0/0) + i * rowH
-				local ty = (ry or 0/0) + (rowH - 9 * (u or 0/0)) / 2
-				k:rect(px + 5 * (u or 0/0), ry, pw - 10 * (u or 0/0), rowH - 2 * (u or 0/0), (if r and r ~= 0 and r ~= "" then M_ui_kit.K.tile else "rgba(0, 0, 0, 0.15)"))
-				if not (r and r ~= 0 and r ~= "") then
-					continue
-				end
-				local full = (r.n or 0/0) >= (r.max or 0/0)
-				local st = (if full then "WATCH" else (if r.playing and r.playing ~= 0 and r.playing ~= "" then "PLAYING" else "JOIN"))
-				if r.lock and r.lock ~= 0 and r.lock ~= "" then
-					M.drawLock(nil, k, u, px + 11 * (u or 0/0), ty)
-				end
-				k:text(JS.S.slice(G.String(nil, r.name), 0, 20), col.name, ty, {color = M_ui_kit.K.text, max = pw * 0.4})
-				do
-					local _t2 = k
-					local _t1 = M.MODE_NAME[r.mode]
-					_t2:text((if _t1 ~= nil then _t1 else r.mode), col.mode, ty, {color = M_ui_kit.K.muted, max = pw * 0.11})
-				end
-				k:text(JS.S.slice(JS.S.toUpperCase(G.String(nil, r.map)), 0, 9), col.map, ty, {color = M_ui_kit.K.muted, max = pw * 0.17})
-				k:text(JS.str(r.n) .. "/" .. JS.str(r.max), col.n, ty, {color = (if full then M_ui_kit.K.red else M_ui_kit.K.green)})
-				k:text(st, col.st, ty, {color = (if st == "WATCH" then M_ui_kit.K.gold else (if st == "JOIN" then M_ui_kit.K.green else M_ui_kit.K.red)), max = pw * 0.12})
-				k:hit("room:" .. JS.str(r.host), px + 5 * (u or 0/0), ry, pw - 10 * (u or 0/0), rowH - 2 * (u or 0/0))
-			end
-		end
-		if not (JS.len(list) and JS.len(list) ~= 0 and JS.len(list) ~= "") then
-			k:text("NO ROOMS YET - MAKE THE FIRST ONE", (W or 0/0) / 2, ((cy or 0/0) + 11 * (u or 0/0) or 0/0) + rowH * 1.4, {color = M_ui_kit.K.muted, align = "center", max = pw - 20 * (u or 0/0)})
-		end
-		local bw = math.floor((pw - 12 * (u or 0/0)) / 3)
-		local by = y + ph + 4 * (u or 0/0)
-		k:button("servers", px, by, bw, foot, "BACK", {kind = "danger"})
-		k:button("quick", px + bw + 6 * (u or 0/0), by, bw, foot, "QUICK JOIN")
-		k:button("create", px + (bw + 6 * (u or 0/0)) * 2, by, bw, foot, "CREATE ROOM", {kind = "primary"})
-		if M.N.creating and M.N.creating ~= 0 and M.N.creating ~= "" then
-			M.drawCreateBox(nil, k, u, W, H)
-		elseif M.N.joinAsk and M.N.joinAsk ~= 0 and M.N.joinAsk ~= "" then
-			M.drawPassBox(nil, k, u, W, H)
-		end
 	end
 end
 local function run()

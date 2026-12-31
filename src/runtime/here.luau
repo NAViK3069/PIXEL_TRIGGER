@@ -90,11 +90,19 @@ return function(net, me, Players, Shop, nameOf)
 			for _, pl in Players:GetPlayers() do
 				if "p" .. pl.UserId == id then
 					local s = pl:GetAttribute("Skills")
-					return s == nil or string.find("," .. s .. ",", "," .. skill .. ",", 1, true) ~= nil
+					if s == nil then return table.find(Shop.free, skill) ~= nil end   -- (not known yet: what's everyone's)
+					return string.find("," .. s .. ",", "," .. skill .. ",", 1, true) ~= nil
 				end
 			end
-			return true
+			return table.find(Shop.free, skill) ~= nil
 		end
+		-- someone's name, by the same id: as Roblox has it, whatever anyone says (kept by, for when they've gone)
+		local names = {}
+		function H.name(_, id)
+			for _, pl in Players:GetPlayers() do names["p" .. pl.UserId] = nameOf(pl) end
+			return names[id]
+		end
+		function H.names() H.name(nil, nil); return names end
 		G.hostHere = H
 
 		local W = { coins = 0, ready = false, busy = false, note = "", noteAt = -9, got = 0, gotAt = -9 }
@@ -102,13 +110,14 @@ return function(net, me, Players, Shop, nameOf)
 		for _, k in Shop.free do has[k] = true end
 		local function take(t)
 			if type(t) ~= "table" then return end
-			W.coins, W.ready = t.c, true
+			W.coins, W.ready = t.c, not t.bad   -- (it couldn't be read: not known what's theirs, so nothing's taken off them)
 			table.clear(has)
 			for _, k in t.has do has[k] = true end
 		end
 		function W.price(_, k) return Shop.price[k] or 0 end
 		function W.has(_, k) return k == nil or has[k] == true end
-		local function ask(...)
+		local ask
+		function ask(...)
 			local a = table.pack(...)
 			W.busy = true
 			task.spawn(function()
@@ -117,6 +126,7 @@ return function(net, me, Players, Shop, nameOf)
 				if ok then take(t) else why = "NO ANSWER - TRY AGAIN" end
 				if why then W.note, W.noteAt = why, clock() end
 				if got and got > 0 then W.got, W.gotAt = got, clock() end
+				if not W.ready and not W.again then W.again = true; task.delay(25, function() W.again = false; if not W.ready then ask("get") end end) end
 			end)
 		end
 		function W.buy(_, k) if not W.busy then ask("buy", k) end end

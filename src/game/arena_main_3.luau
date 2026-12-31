@@ -24,7 +24,31 @@ local M_arena_skillfx = R["arena/skillfx.js"]
 local M_arena_ai = R["arena/ai.js"]
 local M_ui_font = R["ui/font.js"]
 local M_arena_sound = R["arena/sound.js"]
+local M_arena_clan = R["arena/clan.js"]
 local function hoist()
+	-- typing the code: letters and numbers, BACKSPACE, ENTER joins, M stops
+	M.trainTyping = function(self)
+		for _, code in JS.of(M.input.pressed) do
+			if code == "Enter" then
+				local v = M.trainEdit.draft
+				M.trainEdit = nil
+				M_arena_online.online:joinTrainRoom(v)
+				return
+			end
+			if code == "Escape" then
+				M.trainEdit = nil
+				return
+			end
+			if code == "Backspace" then
+				M.trainEdit.draft = JS.S.slice(M.trainEdit.draft, 0, -1)
+			elseif (JS.len(M.trainEdit.draft) or 0/0) < 5 and JS.truthy(JS.S.startsWith(code, "Key")) then
+				M.trainEdit.draft = JS.add(M.trainEdit.draft, JS.S.slice(code, 3))
+			elseif (JS.len(M.trainEdit.draft) or 0/0) < 5 and JS.truthy(JS.S.startsWith(code, "Digit")) then
+				M.trainEdit.draft = JS.add(M.trainEdit.draft, JS.S.slice(code, 5))
+			end
+		end
+	end
+
 	-- The clicks on a room tab (the ids its drawing gave its buttons)
 	M.trainTabInput = function(self, kind)
 		local c = M.kit.click
@@ -1409,6 +1433,9 @@ local function hoist()
 		elseif go == "shop" then
 			M.state = "shop"
 			M_arena_lobby.openShop(nil)
+		elseif go == "clan" then
+			M.state = "clan"
+			M_arena_clan.openClan(nil)
 		elseif go == "closet" then
 			M.openLocker(nil, {use = "closet"})
 		elseif go == "training" then
@@ -1459,6 +1486,9 @@ local function hoist()
 			M.paidFor = false
 		elseif not M.paidFor then
 			M.paidFor = true
+			M_arena_online.hostWent(nil, function(_, f)
+					return (if M.champion and M.champion ~= 0 and M.champion ~= "" and M.champion == M.champion then M.champion == f or (M.teamMode(nil) and M.champion.team == f.team) else M.champion)
+				end)
 			if not M_arena_online.online.watching and M.player and M.player ~= 0 and M.player ~= "" then
 				G.hostWallet:earn(not not (M.champion and M.champion ~= 0 and M.champion ~= "") and (M.champion == M.player or (M.teamMode(nil) and M.champion.team == M.player.team)), (if M.player.kills ~= nil then M.player.kills else 0))
 			end
@@ -1529,6 +1559,10 @@ local function hoist()
 			M.lobbyInput(nil)
 		elseif M.state == "shop" then
 			M.shopScreenInput(nil)
+		elseif M.state == "clan" then
+			if M_arena_clan.clanInput(nil, M.kit, M.input) == "close" then
+				M.state = "lobby"
+			end
 		elseif M.state == "soon" then
 			if M.input:wasPressed("Escape", "Enter", "Space") or M.kit.click == "back" then
 				M.state = "lobby"
@@ -3295,18 +3329,6 @@ local function run()
 	M.TAG_LIFE = 25
 	M.FLAG_BACK = 18
 	M.roundWhy = ""
-	M.touching = function(_, f, x, y, r)
-			if r == nil then
-				r = 12
-			end
-			return (((((((if f.alive and f.alive ~= 0 and f.alive ~= "" and f.alive == f.alive then not (f.isDecoy and f.isDecoy ~= 0 and f.isDecoy ~= "") else f.alive)) and (not (f.phase and f.phase ~= 0 and f.phase ~= ""))) and (not (f.jump and f.jump ~= 0 and f.jump ~= ""))) and (not (f.wraith and f.wraith ~= 0 and f.wraith ~= ""))) and (not JS.truthy(JS.get(f, "shade", "get_shade")))) and (math.abs((f.x or 0/0) - (x or 0/0)) < (r or 0/0))) and (math.abs((f.y or 0/0) - (y or 0/0)) < 20)
-		end
-	M.say = function(_, text, color, sub, t)
-			if t == nil then
-				t = 1.4
-			end
-			M.banner = {text = text, sub = sub, t = t, color = color}
-		end
 end
 return hoist, run
 end

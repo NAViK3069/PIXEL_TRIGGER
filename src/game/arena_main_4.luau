@@ -20,6 +20,18 @@ local function hoist()
 
 end
 local function run()
+	M.touching = function(_, f, x, y, r)
+			if r == nil then
+				r = 12
+			end
+			return (((((((if f.alive and f.alive ~= 0 and f.alive ~= "" and f.alive == f.alive then not (f.isDecoy and f.isDecoy ~= 0 and f.isDecoy ~= "") else f.alive)) and (not (f.phase and f.phase ~= 0 and f.phase ~= ""))) and (not (f.jump and f.jump ~= 0 and f.jump ~= ""))) and (not (f.wraith and f.wraith ~= 0 and f.wraith ~= ""))) and (not JS.truthy(JS.get(f, "shade", "get_shade")))) and (math.abs((f.x or 0/0) - (x or 0/0)) < (r or 0/0))) and (math.abs((f.y or 0/0) - (y or 0/0)) < 20)
+		end
+	M.say = function(_, text, color, sub, t)
+			if t == nil then
+				t = 1.4
+			end
+			M.banner = {text = text, sub = sub, t = t, color = color}
+		end
 	-- ---------- the shop (BUY & FIGHT) ----------
 	-- What can be had, and for how much: the guns that turn up and a few pistols - by the sort of gun - and grenades, ammo.
 	M.SHOP_GUNS = function(_)
@@ -1129,16 +1141,20 @@ local function run()
 	M.MENU_ITEMS = JS.arr({[0] = JS.ordered({key = "story", name = "STORY", desc = "FIGHT YOUR WAY OUT OF THE LAB", soon = JS.arr({[0] = "A CAMPAIGN THROUGH THE RESEARCH FACILITY:", "LEVEL AFTER LEVEL OF GUARDS, BOSSES AND WHAT GOT OUT OF THE TANKS,", "WITH A STORY TOLD BETWEEN THE FIGHTS", length = 3})}, {"key", "name", "desc", "soon"}), JS.ordered({key = "single", name = "SINGLE PLAYER", desc = "YOU AGAINST BOTS - SET UP THE ROOM AND FIGHT"}, {"key", "name", "desc"}), JS.ordered({key = "multi", name = "MULTIPLAYER", desc = "ONLINE - PICK A SERVER, MAKE OR JOIN A ROOM WITH FRIENDS"}, {"key", "name", "desc"}), (JS.ordered({key = "training", name = "TRAINING", desc = "EVERY WEAPON AND SKILL - A RANGE, A COURSE, A GRAPPLE SHAFT"}, {"key", "name", "desc"})), length = 4})
 	M.modeSel = 1
 	M.soonMode = nil
-	M.onMenu = function(_) return (M.state == "lobby" or M.state == "shop" or M.state == "soon" or M.state == "title") or M_arena_online.online:isScreen(M.state) end
+	M.onMenu = function(_)
+			return (M.state == "lobby" or M.state == "shop" or M.state == "clan" or M.state == "soon" or M.state == "title") or M_arena_online.online:isScreen(M.state)
+		end
 	M_arena_lobby.initLobby(nil, JS.accessors(JS.ordered({
 			game = M.game,
 			renderer = M.renderer,
 			SKILL_INFO = M.SKILL_INFO,
 			mySkill = function(_) return M_arena_online.online.skill end,
+			myName = function(_) return M_arena_online.online.debug.name end,
+			myId = function(_) return M_arena_online.online:me() end,
 			touch = M_arena_touch.isPhone,
 			cooldown = function(_, k) return (if M_arena_fighter.SKILL_CD[k] ~= nil then M_arena_fighter.SKILL_CD[k] else 0) end,
 			makeOther = function(_, name, skin) return M.emptyHanded(nil, name, skin) end,
-		}, {"game", "renderer", "SKILL_INFO", "mySkill", "touch", "cooldown", "makeOther"}), {player = function(self) return M.player end}, {}))
+		}, {"game", "renderer", "SKILL_INFO", "mySkill", "myName", "myId", "touch", "cooldown", "makeOther"}), {player = function(self) return M.player end}, {}))
 	M_arena_online.initOnline(nil, JS.accessors(JS.ordered({
 			game = M.game,
 			settings = M.settings,
@@ -1263,7 +1279,7 @@ local function run()
 				lobby = function(_) return M.state == "lobby" end,
 				near = function(_) return M.state == "lobby" and not not M_arena_lobby.nearStation(nil, M.player) end,
 				scroll = function(_)
-				return not not (M.locker and M.locker ~= 0 and M.locker ~= "") or not not (M.picker and M.picker ~= 0 and M.picker ~= "") or M.state == "shop"
+				return not not (M.locker and M.locker ~= 0 and M.locker ~= "") or not not (M.picker and M.picker ~= 0 and M.picker ~= "") or M.state == "shop" or M.state == "clan"
 			end,
 				showEsc = function(_)
 				return (((JS.arr({[0] = "fight", "end", "training", length = 3})):includes(M.state) and (not (M.player.alive and M.player.alive ~= 0 and M.player.alive ~= ""))) and (not M.paused)) and (not M_arena_online.online.menuOpen)

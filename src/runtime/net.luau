@@ -41,7 +41,7 @@ return function(net, me, count)
 				JS.guard("net", function() r:_event(a, G.JSON:parse(s, a == SNAP), c)   -- (in a state of the game, null says something's gone)
 				end)
 			elseif what == "join" then JS.guard("net", r._join, r, a)
-			elseif what == "leave" then JS.guard("net", r._leave, r, a) end
+			elseif what == "leave" then r.heir = b; JS.guard("net", r._leave, r, a) end
 		end)
 
 		Quick.OnClientEvent:Connect(function(b, from)
@@ -72,7 +72,7 @@ return function(net, me, count)
 		M.Lobby.ctor = function(self, c, server) self.c = c; self.server = server; self.sent = {} end
 		M.Lobby.join = function(_, server) return JS.async(function()
 			local l = M.Lobby.new(conn, server)
-			conn.rooms = Room:InvokeServer("list")
+			conn.rooms = Room:InvokeServer("list") or conn.rooms
 			conn.listAt = JS.clock() * 1000
 			return l
 		end) end
@@ -82,7 +82,7 @@ return function(net, me, count)
 			for _, r in conn.rooms do
 				local p = r.props
 				if p.m then
-					t[#t + 1] = { name = p.n or r.rid, mode = p.m, map = p.mp, n = p.s or r.n, max = p.mx or 8, w = p.w or 0, playing = p.p == 1, lock = p.l == 1, made = p.md or 0, host = p.h, rid = r.rid, code = p.c, training = p.t == 1 }
+					t[#t + 1] = { name = p.n or "ROOM", mode = p.m, map = p.mp, n = p.s or r.n, max = p.mx or 8, w = p.w or 0, playing = p.p == 1, lock = p.l == 1, made = p.md or 0, host = p.h, rid = r.rid, training = p.t == 1 }
 				end
 			end
 			table.sort(t, function(a, b) return a.made < b.made end)
@@ -91,18 +91,24 @@ return function(net, me, count)
 			return JS.arr(out)
 		end
 		function L:get_list() return self:get_rooms():filter(function(_, r) return not r.training end) end
-		function L:byCode(code) return self:get_rooms():find(function(_, r) return r.training and r.code == code end) end
+		-- (which room has a code only the server knows; it's asked)
+		function L:byCode(code) return JS.async(function()
+			local r = Room:InvokeServer("code", code)
+			return if type(r) == "table" then { name = r.props.n or "ROOM", host = r.props.h, rid = r.rid, training = true } else nil
+		end) end
 		function L:get_online() return count() end
 		function L:advertise(ad)
-			if not ad or not conn.room then return end
+			-- (no longer ours to tell of: if it's ours again, all of it's said again - someone else may have had it meanwhile)
+			if not ad then self.sentIn = nil return end
+			if not conn.room then return end
 			if self.sentIn ~= conn.room.rid then self.sent = {}; self.sentIn = conn.room.rid end
-			local want = { n = ad.name, m = ad.mode, mp = ad.map, s = ad.n, mx = ad.max, w = ad.w or 0, p = if ad.playing then 1 else 0, l = if ad.lock then 1 else 0, md = ad.made, h = ID, c = ad.code or "", t = if ad.training then 1 else 0 }
+			local want = { n = ad.name, m = ad.mode, mp = ad.map, s = ad.n, mx = ad.max, w = ad.w or 0, p = if ad.playing then 1 else 0, l = if ad.lock then 1 else 0, md = ad.made, c = ad.code or "", t = if ad.training then 1 else 0 }
 			local out = {}
 			for k, v in want do if self.sent[k] ~= v then out[k] = v; self.sent[k] = v end end
 			if next(out) then Wire:FireServer("props", out) end
 		end
 		function L:update() end
-		function L:refresh() JS.async(function() conn.rooms = Room:InvokeServer("list"); conn.listAt = JS.clock() * 1000 end) end
+		function L:refresh() JS.async(function() conn.rooms = Room:InvokeServer("list") or conn.rooms; conn.listAt = JS.clock() * 1000 end) end
 		function L:get_listAt() return conn.listAt end
 		function L:leave() end
 		readable(M.Lobby)
@@ -134,6 +140,25 @@ return function(net, me, count)
 		function R:send(data, target) self.c:raise(MSG, data, target) end
 		function R:update() self.ping = ping() end
 		function R:direct() end
+		-- the host's word to the server: who's let in (what's said to everyone goes to them, and the first of them runs the
+		-- room if we go), who runs it from now on, who's thrown out, how a match went for each
+		function R:admit(ids)
+			local l = {}
+			for i = 0, ids.length - 1 do l[i + 1] = ids[i] end
+			local k = table.concat(l, " ")
+			if k == self.letIn then return end
+			self.letIn = k
+			Wire:FireServer("in", l)
+		end
+		function R:handTo(id) self.letIn = nil; Wire:FireServer("host", id) end
+		function R:bar(id, ban) Wire:FireServer("bar", id, ban == true) end
+		function R:went(list)
+			local l = {}
+			for i = 0, list.length - 1 do local q = list[i]; l[i + 1] = { id = q.id, won = q.won == true, kills = q.kills } end
+			Wire:FireServer("went", l)
+		end
+		-- (its name as the server has it: through the filter)
+		function R:title() for _, r in conn.rooms do if r.rid == self.rid then return r.props.n end end return nil end
 		function R:closeLinks() end
 		function R:leave()
 			if self.c.room == self then self.c.room = nil end
